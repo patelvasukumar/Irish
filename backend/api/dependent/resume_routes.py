@@ -18,7 +18,7 @@ from backend.api.independent.schemas import (
     TailorRequest,
 )
 from backend.image_recognition.independent.ocr import SUPPORTED_IMAGES, OCRUnavailable, image_to_text
-from backend.job_tracker.dependent.tracker_service import add_job
+from backend.job_tracker.dependent.tracker_service import add_job, find_job_for_posting
 from backend.profile.dependent.profile_service import profile_resume_text
 from backend.storage.dependent.store import CREDENTIALS, POSTINGS, RESUMES, TAILORED, get_store
 from backend.text_generation.dependent.resume_writer import analyse_match, tailor_resume
@@ -233,18 +233,47 @@ def delete_history_files(target: str):
 def apply(body: ApplyRequest):
     tailored = _get_or_404(TAILORED, body.tailored_id)
     posting = get_store().get(POSTINGS, tailored["posting_id"]) or {}
+    posting_url = posting.get("url")
+    company = posting.get("company") or tailored.get("company")
+    title = posting.get("title") or tailored.get("title")
     automation = "manual"
+    open_url = posting_url
     if body.credential_id:
         cred = _get_or_404(CREDENTIALS, body.credential_id)
         if not cred.get("permission_to_apply"):
             raise HTTPException(403, "You have not given permission to apply on this website.")
+        if not _login_matches_posting(cred, posting_url, company):
+            raise HTTPException(
+                400,
+                f"The saved login is for {cred.get('company') or 'another company'}, "
+                f"not for this posting{f' ({company})' if company else ''}. "
+                "Choose that company's login, or apply by hand.",
+            )
         # Browser automation (sign in + apply) is a later step; the app never
         # opens a site without this permission.
         automation = "permitted - open the site to finish applying"
+        if not posting_url:
+            automation = "permitted - this posting has no link; open the company's site to finish applying"
+            open_url = cred.get("site_url")
+    existing = find_job_for_posting(tailored["posting_id"], posting_url, company, title)
+    if existing:
+        return {"job": existing, "automation": automation, "open_url": open_url, "already_applied": True}
     job = add_job({
-        "title": posting.get("title") or tailored.get("title"),
-        "company": posting.get("company") or tailored.get("company"),
+        "title": title, "company": company,
         "city": posting.get("city"), "province": posting.get("province"),
-        "url": posting.get("url"), "resume_id": body.tailored_id,
+        "url": posting_url, "resume_id": body.tailored_id, "posting_id": tailored["posting_id"],
     })
-    return {"job": job, "automation": automation, "open_url": posting.get("url")}
+    return {"job": job, "automation": automation, "open_url": open_url, "already_applied": False}
+
+
+def _login_matches_posting(cred: dict, posting_url: str | None, company: str | None) -> bool:
+    """A saved login may only be used on the posting's own website (or its company)."""
+    from urllib.parse import urlparse
+
+    cred_domain = (cred.get("domain") or "").lower()
+    if posting_url:
+        host = (urlparse(posting_url).hostname or "").lower()
+        if not cred_domain or not host:
+            return False
+        return host == cred_domain or host.endswith("." + cred_domain) or cred_domain.endswith("." + host)
+    return bool(company) and company.strip().lower() == (cred.get("company") or "").strip().lower()
