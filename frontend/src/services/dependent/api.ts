@@ -123,7 +123,7 @@ export class ApiClient {
       company: company || null,
     });
   apply = (tailored_id: string, credential_id: string | null) =>
-    this.post<{ job: Job; automation: string; open_url: string | null }>('/apply', { tailored_id, credential_id });
+    this.post<{ job: Job; automation: string; open_url: string | null; already_applied: boolean }>('/apply', { tailored_id, credential_id });
 
   // ---- history
   history = () => this.get<HistoryItem[]>('/history');

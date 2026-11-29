@@ -194,12 +194,12 @@ export default function TailorScreen() {
   const saveFile = async () => {
     if (!result) return;
     if (dirty) await saveEdits();
-    const s = await run(
-      'save',
-      () => api.saveTailored(result.id, format, fileName.trim() || undefined),
-      `Saved to history as ${format.toUpperCase()}`,
-    );
-    if (s) setSaved(s);
+    const s = await run('save', () => api.saveTailored(result.id, format, fileName.trim() || undefined));
+    if (s) {
+      setSaved(s);
+      // A toast, not a banner: an inline message pushed the Apply button down (bug 13).
+      toast(`Saved in history/${s.saved}`, 'success');
+    }
   };
 
   const download = async () => {
@@ -211,8 +211,14 @@ export default function TailorScreen() {
   const apply = async () => {
     if (!result) return;
     if (dirty) await saveEdits();
-    const r = await run('apply', () => api.apply(result.id, credentialId), 'Added to the Job Application Tracker');
-    if (r) setApplied({ jobId: r.job.id, openUrl: r.open_url, automation: r.automation });
+    const r = await run('apply', () => api.apply(result.id, credentialId));
+    if (r) {
+      toast(
+        r.already_applied ? 'Already in the tracker for this posting' : 'Added to the Job Application Tracker',
+        r.already_applied ? 'info' : 'success',
+      );
+      setApplied({ jobId: r.job.id, openUrl: r.open_url, automation: r.automation });
+    }
   };
 
   const resetAll = () => {
@@ -494,7 +500,6 @@ export default function TailorScreen() {
                 <Button title="Download" variant="secondary" icon="share-outline" loading={busy === 'download'} onPress={download} />
               )}
             </Row>
-            {saved ? <Banner tone="success" message={`Saved in history/${saved.saved}`} /> : null}
 
             <SectionTitle>Apply</SectionTitle>
             {permitted.length > 0 ? (
