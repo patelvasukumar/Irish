@@ -25,6 +25,9 @@ _HEADERS = {
 }
 
 
+MIN_POSTING_WORDS = 10
+
+
 class PostingFetchError(Exception):
     pass
 
@@ -93,7 +96,9 @@ def fetch_posting(url: str, timeout: float = 20.0) -> dict:
         tag.decompose()
     main = soup.find("main") or soup.find("article") or soup.body or soup
     text = normalize_text(main.get_text("\n"))
-    if len(text.split()) < 40:
+    # Short pages (for example a simple notice) are still readable; only a near-empty
+    # page (usually one that loads with JavaScript) is rejected.
+    if len(text.split()) < MIN_POSTING_WORDS:
         raise PostingFetchError(
             "Could not read enough text from this page (it may load with JavaScript). "
             "Paste the text or upload a screenshot."
