@@ -115,13 +115,13 @@ SKILL_ALIASES: dict[str, list[str]] = {
     "Bilingual (English/French)": ["bilingual", "french"],
     # Data engineering
     "Kafka": ["kafka", "apache kafka"],
-    "Apache Spark": ["apache spark", "pyspark"],
+    "Apache Spark": ["apache spark", "pyspark", "spark"],
     "Airflow": ["airflow", "apache airflow"],
 }
 
 # Short aliases that are also common English words / letters need exact
 # case-sensitive matching to avoid false positives.
-_CASE_SENSITIVE = {"go": "Go", "r": "R", "c": "C", "ts": "TS", "js": "JS", "ml": "ML", "qa": "QA", "rag": "RAG", "ux": "UX", "ios": "iOS"}
+_CASE_SENSITIVE = {"go": "Go", "r": "R", "c": "C", "ts": "TS", "js": "JS", "ml": "ML", "qa": "QA", "rag": "RAG", "ux": "UX", "ios": "iOS", "spark": "Spark"}
 
 _PATTERNS: list[tuple[str, re.Pattern[str]]] = []
 for _skill, _aliases in SKILL_ALIASES.items():
