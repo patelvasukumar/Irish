@@ -131,3 +131,23 @@ def test_bug10_unknown_company_is_not_a_placeholder():
 
     job = add_job({"title": "Analyst"})
     assert job["company"] is None
+
+
+# ---- Save / download: the chosen format is the file type --------------------
+def test_save_uses_the_selected_format():
+    tailored_id = _tailored_for_maple_posting()
+    for fmt in ("txt", "docx", "pdf"):
+        r = client.post(f"/api/tailored/{tailored_id}/save", json={"format": fmt, "file_name": f"check_{fmt}"})
+        assert r.status_code == 200, r.text
+        assert r.json()["saved"].endswith(f"check_{fmt}.{fmt}"), r.json()
+
+
+def test_pdf_lines_stay_on_the_page_in_order():
+    import tempfile
+    from pypdf import PdfReader
+    from configuration.local_save import _write_pdf
+
+    out = Path(tempfile.mkdtemp()) / "order.pdf"
+    _write_pdf(out, "## Summary\nFirst line of summary.\n\n## Skills\n- Python\n- SQL\n")
+    text = "\n".join(p.extract_text() for p in PdfReader(str(out)).pages)
+    assert text.index("Summary") < text.index("First line") < text.index("Skills") < text.index("Python")
