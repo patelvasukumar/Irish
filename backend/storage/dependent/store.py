@@ -25,6 +25,7 @@ TAILORED = "tailored_resumes"
 JOBS = "tracked_jobs"
 EMAILS = "job_emails"
 CREDENTIALS = "credentials"
+APPLICATIONS = "applications"  # in-progress applications (Tailor tab)
 
 if TYPE_CHECKING:  # avoid importing psycopg when it is not installed
     from backend.storage.independent.postgres_store import PostgresStore

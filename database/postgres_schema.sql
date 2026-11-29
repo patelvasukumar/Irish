@@ -51,6 +51,14 @@ CREATE TABLE IF NOT EXISTS credentials (
     data        JSONB NOT NULL
 );
 
+-- In-progress applications (Tailor tab, Application progress).
+CREATE TABLE IF NOT EXISTS applications (
+    id          TEXT PRIMARY KEY,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    data        JSONB NOT NULL
+);
+
 -- Single records such as the user profile and tracker state.
 CREATE TABLE IF NOT EXISTS singletons (
     id          TEXT PRIMARY KEY,
@@ -65,3 +73,4 @@ CREATE INDEX IF NOT EXISTS job_postings_created_idx     ON job_postings (created
 CREATE INDEX IF NOT EXISTS tailored_resumes_created_idx ON tailored_resumes (created_at DESC);
 CREATE INDEX IF NOT EXISTS tracked_jobs_created_idx     ON tracked_jobs (created_at DESC);
 CREATE INDEX IF NOT EXISTS job_emails_created_idx       ON job_emails (created_at DESC);
+CREATE INDEX IF NOT EXISTS applications_created_idx     ON applications (created_at DESC);
