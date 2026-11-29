@@ -106,6 +106,7 @@ JOB_TITLES: dict[str, list[str]] = {
     "Mobile Developer": ["React Native", "Flutter", "Kotlin", "Swift", "Mobile Development", "REST API", "Git"],
     "Data Analyst": ["SQL", "Excel", "Python", "Data Analysis", "Data Visualization", "Statistics", "Communication"],
     "Data Scientist": ["Python", "Machine Learning", "Statistics", "Pandas", "SQL", "Deep Learning", "Data Visualization"],
+    "Data Engineer": ["Python", "SQL", "Apache Spark", "Airflow", "Kafka", "AWS", "Docker", "Git"],
     "Machine Learning Engineer": ["Python", "Machine Learning", "Deep Learning", "PyTorch", "TensorFlow", "Docker", "LLM"],
     "AI Developer": ["Python", "LLM", "RAG", "Hugging Face", "NLP", "LangChain", "REST API"],
     "DevOps Engineer": ["Linux", "Docker", "Kubernetes", "CI/CD", "AWS", "Terraform", "Bash", "Git"],
@@ -148,15 +149,22 @@ class SkillGraph:
     def skills_for_title(self, title: str) -> dict:
         """Best-matching known job title for a posting title, and its skills."""
         t = (title or "").lower()
+        # 1) A known title phrase inside the posting title wins; the longest one
+        #    so "data engineer" beats a generic "data" match ("Senior Data Engineer").
+        phrases = [(key, val) for key, val in self._titles.items() if key in t]
+        if phrases:
+            _, (name, skills) = max(phrases, key=lambda kv: len(kv[0]))
+            return {"title": name, "skills": skills}
+        # 2) Otherwise require at least two shared words, so one generic word
+        #    such as "data" or "developer" is not enough to pick a role.
         best, best_score = None, 0
         for key, (name, skills) in self._titles.items():
-            words = set(key.split())
-            score = sum(1 for w in words if w in t)
-            if key in t:
-                score += 10
+            score = sum(1 for w in set(key.split()) if w in t.split())
             if score > best_score:
                 best, best_score = (name, skills), score
-        return {"title": best[0], "skills": best[1]} if best else {"title": None, "skills": []}
+        if best and best_score >= 2:
+            return {"title": best[0], "skills": best[1]}
+        return {"title": None, "skills": []}
 
     def subgraph(self, skills: list[str], depth: int = 1) -> dict:
         """Nodes + edges around a set of skills (used by the UI to draw the graph)."""
