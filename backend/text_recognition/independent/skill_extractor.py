@@ -91,13 +91,14 @@ SKILL_ALIASES: dict[str, list[str]] = {
     "Linux": ["linux", "unix", "ubuntu"],
     "Windows Server": ["windows server", "active directory"],
     "Networking": ["networking", "tcp/ip", "dns", "dhcp", "vpn", "cisco"],
-    "Git": ["git", "github", "gitlab", "bitbucket"],
+    "Git": ["git", "gitlab", "bitbucket"],
     # Practices
     "REST API": ["restful", "rest api", "rest apis", "api development"],
     "GraphQL": ["graphql"],
     "Microservices": ["microservices", "microservice"],
     "Agile": ["agile", "scrum", "kanban", "jira"],
-    "Unit Testing": ["unit testing", "unit tests", "pytest", "junit", "jest", "tdd"],
+    "Unit Testing": ["unit testing", "unit tests", "junit", "jest", "tdd"],
+    "pytest": ["pytest"],
     "QA Testing": ["qa", "quality assurance", "test cases", "manual testing", "selenium", "automated testing"],
     "Object-Oriented Programming": ["oop", "object-oriented", "object oriented"],
     "Cybersecurity": ["cybersecurity", "information security", "penetration testing", "siem", "firewall"],
@@ -112,6 +113,10 @@ SKILL_ALIASES: dict[str, list[str]] = {
     "Time Management": ["time management", "prioritize", "multitasking"],
     "Customer Service": ["customer service", "client facing", "customer-facing"],
     "Bilingual (English/French)": ["bilingual", "french"],
+    # Data engineering
+    "Kafka": ["kafka", "apache kafka"],
+    "Apache Spark": ["apache spark", "pyspark"],
+    "Airflow": ["airflow", "apache airflow"],
 }
 
 # Short aliases that are also common English words / letters need exact
@@ -158,11 +163,59 @@ _CITY_TO_PROVINCE = {
 }
 
 
+def normalize_province(value: str | None) -> str | None:
+    """Store provinces as full names: "ON" -> "Ontario" (filters then match)."""
+    if not value or not value.strip():
+        return None
+    v = value.strip()
+    if v.upper() in CANADIAN_PROVINCES:
+        return CANADIAN_PROVINCES[v.upper()]
+    for full in CANADIAN_PROVINCES.values():
+        if full.lower() == v.lower():
+            return full
+    return v
+
+
+def clip_text(text: str, limit: int = 120) -> str:
+    """Shorten at a word boundary so titles never end mid-word."""
+    text = (text or "").strip()
+    if len(text) <= limit:
+        return text
+    cut = text[:limit].rsplit(" ", 1)[0]
+    return cut.rstrip(" ,;:-") or text[:limit]
+
+
 def normalize_text(text: str) -> str:
     text = (text or "").replace("\r\n", "\n").replace(" ", " ")
     text = re.sub(r"[ \t]+", " ", text)
     text = re.sub(r"\n{3,}", "\n\n", text)
     return text.strip()
+
+
+_OPTIONAL_RE = re.compile(
+    r"^\s*(nice[\s-]*to[\s-]*haves?|good[\s-]*to[\s-]*have|bonus( points)?|"
+    r"preferred( qualifications| skills)?|(an? )?assets?|a plus)\b",
+    re.IGNORECASE,
+)
+
+
+def split_optional(text: str) -> tuple[str, str]:
+    """Split a posting into required text and optional (nice to have) text."""
+    required: list[str] = []
+    optional: list[str] = []
+    in_optional = False
+    for line in (text or "").splitlines():
+        if not line.strip():
+            in_optional = False
+            required.append(line)
+        elif _OPTIONAL_RE.match(line):
+            in_optional = True
+            optional.append(line)
+        elif in_optional:
+            optional.append(line)
+        else:
+            required.append(line)
+    return "\n".join(required), "\n".join(optional)
 
 
 def extract_skills(text: str) -> list[str]:
@@ -216,7 +269,7 @@ def guess_title_and_company(text: str) -> dict[str, str | None]:
         if m:
             company = m.group(2).strip()
     if not title and lines:
-        title = lines[0][:120]
+        title = clip_text(lines[0], 120)
     if not company:
         m = re.search(r"(?i)\b(?:at|join)\s+([A-Z][\w&.\- ]{1,40}?)(?:[,.!\n]| is | we )", text or "")
         if m:
@@ -262,6 +315,11 @@ def analyse_document(text: str, kind: str = "resume") -> dict:
         result["contact"] = extract_contact(text)
         result["sections"] = list(split_sections(text).keys())
     else:
+        required, optional = split_optional(text)
+        required_skills = extract_skills(required)
+        # Skills only in a "nice to have" section are shown, but never count as missing.
+        result["skills"] = required_skills
+        result["optional_skills"] = [s for s in extract_skills(optional) if s not in required_skills]
         result.update(guess_title_and_company(text))
         result["years_experience_required"] = extract_years_experience(text)
     return result
