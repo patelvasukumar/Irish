@@ -24,7 +24,7 @@ from backend.storage.dependent.store import CREDENTIALS, POSTINGS, RESUMES, TAIL
 from backend.text_generation.dependent.resume_writer import analyse_match, tailor_resume
 from backend.text_recognition.dependent.posting_reader import PostingFetchError, fetch_posting
 from backend.text_recognition.independent.file_reader import read_file
-from backend.text_recognition.independent.skill_extractor import analyse_document
+from backend.text_recognition.independent.skill_extractor import analyse_document, clip_text
 from configuration.local_delete import delete_resume
 from configuration.local_save import list_history, safe_name, save_resume
 from configuration.settings import settings
@@ -199,7 +199,8 @@ def edit_tailored(tailored_id: str, body: TailoredEdit):
 def save_tailored(tailored_id: str, body: SaveRequest):
     tailored = _get_or_404(TAILORED, tailored_id)
     company = body.company or tailored.get("company") or "unknown_company"
-    name = body.file_name or f"{safe_name(tailored.get('title') or 'resume')}_tailored"
+    # Short file name: a long job title is cut at a word, not in the middle of one.
+    name = body.file_name or f"{safe_name(clip_text(tailored.get('title') or 'resume', 60))}_tailored"
     path = save_resume(company, name, tailored["text"], body.format)
     rel = path.relative_to(settings.history_dir).as_posix()
     get_store().update(TAILORED, tailored_id, {"saved_path": rel})
