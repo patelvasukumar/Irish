@@ -203,9 +203,15 @@ export default function TailorScreen() {
   };
 
   const download = async () => {
-    if (!saved) return;
-    const name = saved.saved.split('/').pop() ?? `resume.${format}`;
-    await run('download', () => platform.saveDownload(`${api.baseUrl}${saved.download_url}`, name));
+    if (!result) return;
+    if (dirty) await saveEdits();
+    // Save in the format selected now, so Download never returns an older file
+    // (it used to hand back the last PDF even when DOCX or TXT was chosen).
+    const s = await run('save', () => api.saveTailored(result.id, format, fileName.trim() || undefined));
+    if (!s) return;
+    setSaved(s);
+    const name = s.saved.split('/').pop() ?? `resume.${format}`;
+    await run('download', () => platform.saveDownload(`${api.baseUrl}${s.download_url}`, name));
   };
 
   const apply = async () => {
