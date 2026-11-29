@@ -6,6 +6,7 @@
  *   3. Matching + missing skills, graph context                               -> C1, C4
  *      + overall fit, best saved resume, duplicate warning (semantic match)
  *   4. Tailored resume: write, edit, save to History                          -> C2
+ *      + optional cover letter: write, edit, save to History                  -> C2
  *   5. Submit on the job portal, then "Mark as submitted" -> Job Tracker      -> C7, C8
  */
 import { router, useFocusEffect } from 'expo-router';
@@ -42,6 +43,7 @@ import type {
   ApplicationChanges,
   ApplicationDetail,
   BestResumes,
+  CoverLetter,
   Credential,
   Duplicates,
   LlmProvider,
@@ -51,6 +53,7 @@ import type {
 } from '../../services/independent/types';
 import { cardSubtitle, cardTitle } from '../independent/applicationCards';
 import { ApplicationProgressPanel } from './ApplicationProgressPanel';
+import { CoverLetterPanel } from './CoverLetterPanel';
 import { ResumeChoice, ResumePickerDialog } from './ResumePickerDialog';
 import { SelectedResumePanel } from './SelectedResumePanel';
 
@@ -118,6 +121,9 @@ export default function TailorScreen() {
   const [credentials, setCredentials] = useState<Credential[]>([]);
   const [credentialId, setCredentialId] = useState<string | null>(null);
   const [waiting, setWaiting] = useState(false);
+  // Cover letter: the panel is rebuilt (fresh state) for each application/resume/posting.
+  const [letterSession, setLetterSession] = useState(0);
+  const [initialLetter, setInitialLetter] = useState<CoverLetter | null>(null);
 
   // ---- semantic match extras for the posting on screen (embeddings + pgvector)
   const [semantic, setSemantic] = useState<{ postingId: string; best?: BestResumes; dup?: Duplicates } | null>(null);
@@ -212,6 +218,7 @@ export default function TailorScreen() {
       setDraft('');
       setSavedPath(null);
       setWaiting(false);
+      setInitialLetter(null);
       runMatch(c, p);
     },
     [runMatch],
@@ -253,6 +260,8 @@ export default function TailorScreen() {
     setPostingError(null);
     setInstructions('');
     setFileName('');
+    setInitialLetter(null);
+    setLetterSession((n) => n + 1);
     setOpening(false);
   }, [showSlot]);
 
@@ -278,6 +287,7 @@ export default function TailorScreen() {
           setSavedPath(d.tailored.saved_path ?? null);
           loadCredentials();
         }
+        setInitialLetter(d.cover_letter ?? null);
         setCredentialId(d.credential_id);
         setWaiting(d.waiting_to_submit);
         runMatch(c, d.posting, d.match_score);
@@ -689,6 +699,23 @@ export default function TailorScreen() {
           </View>
         )}
       </Card>
+
+      {/* OPTIONAL: COVER LETTER */}
+      <CoverLetterPanel
+        key={`${letterSession}:${posting?.id ?? ''}:${choice?.kind === 'resume' ? choice.resume.id : choice?.kind ?? ''}`}
+        posting={posting}
+        resumeId={choice?.kind === 'resume' ? choice.resume.id : null}
+        hasResume={!!choice}
+        tailoredId={result?.id ?? null}
+        provider={provider === 'default' ? null : provider}
+        initial={initialLetter}
+        onWriteStart={() => {
+          const target = slot.current;
+          return (id: string) => {
+            saveStep({ cover_letter_id: id }, target);
+          };
+        }}
+      />
 
       {/* STEP 5 */}
       <Card

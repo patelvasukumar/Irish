@@ -50,7 +50,7 @@ def test_new_resume_or_posting_resets_later_steps():
     app = {"resume_id": "r1", "resume_source": "upload", "posting_id": "p1", "match_score": 70,
            "tailored_id": "t1", "portal_opened_at": "x"}
     assert resets_for(app, {"resume_id": "r2", "resume_source": "upload"}) == {
-        "match_score": None, "tailored_id": None, "portal_opened_at": None}
+        "match_score": None, "tailored_id": None, "cover_letter_id": None, "portal_opened_at": None}
     assert resets_for(app, {"posting_id": "p2"})["tailored_id"] is None
     assert resets_for(app, {"tailored_id": "t2"}) == {"portal_opened_at": None}
     assert resets_for(app, {"match_score": 80}) == {}

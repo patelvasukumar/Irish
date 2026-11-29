@@ -142,6 +142,7 @@ export interface Application {
   url: string | null;
   match_score: number | null;
   tailored_id: string | null;
+  cover_letter_id?: string | null;
   credential_id: string | null;
   /** Set when "Open job portal" was pressed -> "Waiting to submit". */
   portal_opened_at: string | null;
@@ -161,10 +162,39 @@ export interface ApplicationDetail extends Application {
   resume: Resume | null;
   posting: Posting | null;
   tailored: Tailored | null;
+  cover_letter?: CoverLetter | null;
+}
+
+// ---- Cover letters (C2)
+export type CoverLetterTone = 'professional' | 'enthusiastic' | 'concise';
+
+export interface CoverLetter {
+  id: string;
+  text: string;
+  tone: CoverLetterTone;
+  posting_id: string;
+  resume_id: string | null;
+  tailored_id: string | null;
+  based_on: 'resume' | 'profile';
+  company: string | null;
+  title: string | null;
+  llm: { provider: string; model: string };
+  /** Skills the job wants but the resume lacks, which the letter seems to claim. */
+  check_skills: string[];
+  /** Numbers / percentages in the letter that are in neither the resume nor the posting. */
+  check_numbers: string[];
+  edited: boolean;
+  saved_path?: string | null;
+  created_at: string;
+  /** Only on the response that wrote it: why the offline writer was used. */
+  warning?: string | null;
 }
 
 export type ApplicationChanges = Partial<
-  Pick<Application, 'resume_id' | 'resume_source' | 'posting_id' | 'tailored_id' | 'match_score' | 'credential_id'>
+  Pick<
+    Application,
+    'resume_id' | 'resume_source' | 'posting_id' | 'tailored_id' | 'match_score' | 'credential_id' | 'cover_letter_id'
+  >
 >;
 
 /** The resume used in one submitted application (same order as the Job Tracker). */

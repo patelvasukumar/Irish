@@ -33,6 +33,14 @@ class TailorRequest(MatchRequest):
     provider: Literal["ollama", "groq", "gemini", "stub"] | None = None
 
 
+class CoverLetterRequest(MatchRequest):
+    # Write from the tailored resume when there is one, so letter and resume agree.
+    tailored_id: str | None = None
+    tone: Literal["professional", "enthusiastic", "concise"] = "professional"
+    instructions: str = Field("", max_length=2000)
+    provider: Literal["ollama", "groq", "gemini", "stub"] | None = None
+
+
 class TailoredEdit(BaseModel):
     text: str = Field(..., min_length=10, max_length=60_000)
 
@@ -64,6 +72,7 @@ class ApplicationChanges(BaseModel):
     tailored_id: str | None = None
     match_score: int | None = Field(None, ge=0, le=100)
     credential_id: str | None = None
+    cover_letter_id: str | None = None
 
 
 class OpenPortalRequest(BaseModel):

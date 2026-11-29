@@ -20,6 +20,7 @@ Kavya Vasani -> kavyavasani
 | Backend (FastAPI, all components C1–C4, C7, C8, profile) | ✅ First version |
 | Frontend (Expo SDK 58 + Expo Router: web / Android / iOS) | ✅ First version — see [frontend/README.md](frontend/README.md) |
 | Database: PostgreSQL (C5) | ✅ Ready — used when `DATABASE_URL` is set, local JSON file otherwise |
+| Cover letter generator (C2) | ✅ First version — written per job, honesty checks, saved with the application |
 | Semantic match (embeddings + pgvector) | ✅ First version — overall fit, best resume, duplicate postings, similar past jobs |
 | Database: Neo4j | ⏳ Later — an in-memory skill graph is used until then |
 
@@ -80,6 +81,18 @@ Optional — without it the app keeps data in `data/irish_store.json`.
 Tables are defined in `database/postgres_schema.sql` (one table per collection, record kept as JSONB).
 Empty `DATABASE_URL` again to go back to the JSON file.
 
+### Cover letters (C2)
+
+On the Tailor screen, the **Cover letter** card (between steps 4 and 5) writes a one-page letter for the job with the
+same free AI model as the tailored resume. Pick a tone (Professional / Enthusiastic / Short), add instructions,
+edit it, and save it as PDF / DOCX / TXT into `history/<company>/`. It is saved with the application, so it comes back
+when you continue the application later.
+
+Honesty: the letter is written from the **original** resume (not the AI-tailored one), and after writing it is checked
+for skills the job wants that are not on the resume, and for numbers / percentages that are in neither the resume nor
+the posting. Anything found is shown as **"Check before sending"** so it can be fixed before the letter is sent.
+Without a reachable AI model, an offline template letter is used.
+
 ### Semantic match (embeddings + pgvector)
 
 Compares resumes and postings by **meaning**, not exact words ("ML engineer" matches "machine learning"):
@@ -122,6 +135,7 @@ Details: [frontend/README.md](frontend/README.md).
 | Job posting from link / text / screenshot | `POST /postings/link`, `/postings/text`, `/postings/image` |
 | Matching & missing skills + graph context | `POST /match` |
 | Write tailored resume | `POST /tailor` → `PUT /tailored/{id}` to edit |
+| Write / edit / save a cover letter | `POST /cover-letters`, `PUT /cover-letters/{id}`, `POST /cover-letters/{id}/save` |
 | Save as DOCX/PDF/TXT into `history/<company>/` | `POST /tailored/{id}/save`, `GET /history`, `DELETE /history?target=all` |
 | Open job portal → "Waiting to submit" → Mark as submitted → tracker | `POST /applications/{id}/open-portal`, `POST /applications/{id}/submit` |
 | Tracker list, filters, details, status | `GET /tracker/jobs`, `GET/PATCH /tracker/jobs/{id}` |

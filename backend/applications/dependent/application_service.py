@@ -25,6 +25,7 @@ from backend.job_tracker.independent.filters import filter_jobs
 from backend.profile.dependent.profile_service import get_profile
 from backend.storage.dependent.store import (
     APPLICATIONS,
+    COVER_LETTERS,
     CREDENTIALS,
     JOBS,
     POSTINGS,
@@ -74,11 +75,13 @@ def get_detail(app_id: str) -> dict:
     resume = store.get(RESUMES, app["resume_id"]) if app.get("resume_id") else None
     posting = store.get(POSTINGS, app["posting_id"]) if app.get("posting_id") else None
     tailored = store.get(TAILORED, app["tailored_id"]) if app.get("tailored_id") else None
+    cover_letter = store.get(COVER_LETTERS, app["cover_letter_id"]) if app.get("cover_letter_id") else None
     return {
         **with_progress(app),
         "resume": _without_text(resume),
         "posting": _without_text(posting),
         "tailored": tailored,
+        "cover_letter": cover_letter,
     }
 
 
@@ -120,6 +123,12 @@ def _validate(app: dict, changes: dict) -> dict:
         if tailored.get("posting_id") != posting_id:
             raise ApplicationError("This tailored resume was written for a different job posting.")
 
+    if out.get("cover_letter_id"):
+        letter = _require(COVER_LETTERS, out["cover_letter_id"], "cover letter")
+        posting_id = out.get("posting_id", app.get("posting_id"))
+        if letter.get("posting_id") != posting_id:
+            raise ApplicationError("This cover letter was written for a different job posting.")
+
     if out.get("credential_id"):
         _require(CREDENTIALS, out["credential_id"], "credential")
 
@@ -134,7 +143,7 @@ def create_application(data: dict | None = None) -> dict:
         "status": IN_PROGRESS,
         "resume_id": None, "resume_source": None, "resume_name": None,
         "posting_id": None, "title": None, "company": None, "city": None, "province": None, "url": None,
-        "match_score": None, "tailored_id": None, "credential_id": None,
+        "match_score": None, "tailored_id": None, "cover_letter_id": None, "credential_id": None,
         "portal_opened_at": None, "submitted_at": None, "job_id": None,
     })
     changes = {k: v for k, v in (data or {}).items() if k in EDITABLE_FIELDS}

@@ -25,6 +25,7 @@ TAILORED = "tailored_resumes"
 JOBS = "tracked_jobs"
 EMAILS = "job_emails"
 CREDENTIALS = "credentials"
+COVER_LETTERS = "cover_letters"  # cover letters written for a posting
 APPLICATIONS = "applications"  # in-progress applications (Tailor tab)
 
 if TYPE_CHECKING:  # avoid importing psycopg when it is not installed

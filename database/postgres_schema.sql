@@ -51,6 +51,13 @@ CREATE TABLE IF NOT EXISTS credentials (
     data        JSONB NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS cover_letters (
+    id          TEXT PRIMARY KEY,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    data        JSONB NOT NULL
+);
+
 -- In-progress applications (Tailor tab, Application progress).
 CREATE TABLE IF NOT EXISTS applications (
     id          TEXT PRIMARY KEY,
@@ -74,3 +81,4 @@ CREATE INDEX IF NOT EXISTS tailored_resumes_created_idx ON tailored_resumes (cre
 CREATE INDEX IF NOT EXISTS tracked_jobs_created_idx     ON tracked_jobs (created_at DESC);
 CREATE INDEX IF NOT EXISTS job_emails_created_idx       ON job_emails (created_at DESC);
 CREATE INDEX IF NOT EXISTS applications_created_idx     ON applications (created_at DESC);
+CREATE INDEX IF NOT EXISTS cover_letters_created_idx    ON cover_letters (created_at DESC);

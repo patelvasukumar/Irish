@@ -9,6 +9,8 @@ import type {
   ApplicationChanges,
   ApplicationDetail,
   BestResumes,
+  CoverLetter,
+  CoverLetterTone,
   Credential,
   Duplicates,
   EmailResult,
@@ -130,6 +132,22 @@ export class ApiClient {
     this.post<TailorResult>('/tailor', { posting_id, resume_id, instructions, provider });
   getTailored = (id: string) => this.get<Tailored>(`/tailored/${id}`);
   editTailored = (id: string, text: string) => this.put<Tailored>(`/tailored/${id}`, { text });
+  // ---- cover letters (C2)
+  writeCoverLetter = (req: {
+    posting_id: string;
+    resume_id: string | null;
+    tailored_id: string | null;
+    tone: CoverLetterTone;
+    instructions: string;
+    provider: LlmProvider | null;
+  }) => this.post<CoverLetter>('/cover-letters', req);
+  editCoverLetter = (id: string, text: string) => this.put<CoverLetter>(`/cover-letters/${id}`, { text });
+  saveCoverLetter = (id: string, format: 'pdf' | 'docx' | 'txt', file_name?: string) =>
+    this.post<{ saved: string; download_url: string }>(`/cover-letters/${id}/save`, {
+      format,
+      file_name: file_name || null,
+    });
+
   saveTailored = (id: string, format: 'pdf' | 'docx' | 'txt', file_name?: string, company?: string) =>
     this.post<{ saved: string; download_url: string }>(`/tailored/${id}/save`, {
       format,

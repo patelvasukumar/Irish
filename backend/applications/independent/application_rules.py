@@ -24,7 +24,9 @@ STEP_LABELS = {
 }
 
 # Fields the app can change with PATCH /applications/{id}.
-EDITABLE_FIELDS = ("resume_id", "resume_source", "posting_id", "tailored_id", "match_score", "credential_id")
+EDITABLE_FIELDS = (
+    "resume_id", "resume_source", "posting_id", "tailored_id", "match_score", "credential_id", "cover_letter_id",
+)
 
 
 class ApplicationError(Exception):
@@ -101,7 +103,7 @@ def resets_for(app: dict, changes: dict) -> dict:
     )
     posting_changed = "posting_id" in changes and changes["posting_id"] != app.get("posting_id")
     if resume_changed or posting_changed:
-        reset.update({"match_score": None, "tailored_id": None, "portal_opened_at": None})
+        reset.update({"match_score": None, "tailored_id": None, "cover_letter_id": None, "portal_opened_at": None})
     if "tailored_id" in changes and changes["tailored_id"] != app.get("tailored_id"):
         reset["portal_opened_at"] = None
     # Values sent in the same request win over the resets.
