@@ -74,7 +74,8 @@ export default function TrackerScreen() {
   );
 
   const set = (patch: Partial<FilterState>) => setFilters((f) => ({ ...f, ...patch }));
-  const enabled = data?.state.enabled ?? true;
+  // Unknown until the backend answers; never show "on" for a failed load.
+  const enabled = data?.state.enabled ?? false;
   const count = activeFilterCount(filters);
 
   const toggleTracker = async (value: boolean) => {
@@ -112,12 +113,12 @@ export default function TrackerScreen() {
             <Switch
               value={enabled}
               onValueChange={toggleTracker}
-              disabled={busy === 'toggle'}
+              disabled={busy === 'toggle' || !data}
               trackColor={{ true: colors.primary, false: colors.border }}
               thumbColor={colors.surface}
               accessibilityLabel="Tracker on or off"
             />
-            <Label>{enabled ? 'Tracker is on' : 'Tracker is stopped'}</Label>
+            <Label>{!data ? 'Tracker status unknown' : enabled ? 'Tracker is on' : 'Tracker is stopped'}</Label>
           </View>
           <Row gap={spacing.sm}>
             <Button title="Check mailbox" icon="sync-outline" variant="ghost" small loading={busy === 'mailbox'} onPress={checkMailbox} />
@@ -154,12 +155,16 @@ export default function TrackerScreen() {
         )}
       </Card>
 
-      {!enabled && (
+      {data && !enabled && (
         <Banner tone="warning" message="The tracker is stopped. New emails are not read until you turn it back on." />
       )}
-      {error && <Banner tone="danger" message={error} />}
+      {error && data && <Banner tone="danger" message={error} />}
       {loading && !data ? (
         <Loading label="Loading jobs…" />
+      ) : error && !data ? (
+        <EmptyState icon="cloud-offline-outline" title="Could not load the tracker" message={error ?? undefined}>
+          <Button title="Try again" icon="refresh-outline" onPress={load} />
+        </EmptyState>
       ) : data && data.jobs.length === 0 ? (
         <EmptyState
           icon="briefcase-outline"

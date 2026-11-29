@@ -61,9 +61,13 @@ export default function HistoryScreen() {
         data?.length ? <Button title="Delete all" variant="danger" icon="trash-outline" small onPress={() => setTarget('all')} /> : null
       }
     >
-      {error && <Banner tone="danger" message={error} />}
+      {error && data && <Banner tone="danger" message={error} />}
       {loading && !data ? (
         <Loading />
+      ) : error && !data ? (
+        <EmptyState icon="cloud-offline-outline" title="Could not load saved resumes" message={error ?? undefined}>
+          <Button title="Try again" icon="refresh-outline" onPress={reload} />
+        </EmptyState>
       ) : !groups.length ? (
         <EmptyState icon="folder-open-outline" title="No saved resumes" message="Write a tailored resume in the Tailor tab and save it as PDF, DOCX or TXT." />
       ) : (
