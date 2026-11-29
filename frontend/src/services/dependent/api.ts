@@ -13,6 +13,7 @@ import type {
   CoverLetterTone,
   Credential,
   Duplicates,
+  FollowUpDraft,
   EmailResult,
   Health,
   HistoryItem,
@@ -188,6 +189,15 @@ export class ApiClient {
   relinkEmail = (emailId: string, jobId: string) => this.patch(`/tracker/emails/${emailId}`, { job_id: jobId });
   checkMailbox = () =>
     this.post<{ checked: number; job_emails: number }>('/tracker/check-mailbox');
+  // ---- follow-up reminders (C7) + follow-up email (C2)
+  followUps = () => this.get<Job[]>('/tracker/follow-ups');
+  writeFollowUp = (jobId: string, instructions: string, provider: LlmProvider | null) =>
+    this.post<FollowUpDraft>(`/tracker/jobs/${jobId}/follow-up/draft`, { instructions, provider });
+  editFollowUp = (jobId: string, subject: string, body: string) =>
+    this.put<FollowUpDraft>(`/tracker/jobs/${jobId}/follow-up/draft`, { subject, body });
+  followUpSent = (jobId: string) => this.post<Job>(`/tracker/jobs/${jobId}/follow-up/sent`);
+  muteFollowUp = (jobId: string, muted: boolean) => this.put<Job>(`/tracker/jobs/${jobId}/follow-up/mute`, { muted });
+
   setTrackerEnabled = (enabled: boolean) => this.put<{ enabled: boolean }>('/tracker/state', { enabled });
   exportUrl = () => this.url('/tracker/export');
   successAction = (action: SuccessAction, confirm = false) =>

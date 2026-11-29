@@ -96,6 +96,10 @@ class Settings:
     imap_password: str = _env("IMAP_PASSWORD")  # use an app password
     imap_folder: str = _env("IMAP_FOLDER", "INBOX")
 
+    # Follow-up reminders: remind after this many days with no reply, at most this many times.
+    follow_up_after_days: int = int(_env("FOLLOW_UP_AFTER_DAYS", "7"))
+    follow_up_max: int = int(_env("FOLLOW_UP_MAX", "2"))
+
     # ---- Google Cloud storage (optional) -----------------------------------
     gcs_bucket: str = _env("GCS_BUCKET")
 

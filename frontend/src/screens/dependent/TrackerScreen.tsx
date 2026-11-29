@@ -53,6 +53,7 @@ export default function TrackerScreen() {
   const [showFilters, setShowFilters] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [emailOpen, setEmailOpen] = useState(false);
+  const [followOnly, setFollowOnly] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -76,6 +77,8 @@ export default function TrackerScreen() {
   const set = (patch: Partial<FilterState>) => setFilters((f) => ({ ...f, ...patch }));
   const enabled = data?.state.enabled ?? true;
   const count = activeFilterCount(filters);
+  const followDue = data?.follow_ups_due ?? 0;
+  const shownJobs = (data?.jobs ?? []).filter((j) => !followOnly || j.follow_up?.due);
 
   const toggleTracker = async (value: boolean) => {
     const r = await run('toggle', () => api.setTrackerEnabled(value), value ? 'Tracker started' : 'Tracker stopped');
@@ -158,6 +161,24 @@ export default function TrackerScreen() {
         <Banner tone="warning" message="The tracker is stopped. New emails are not read until you turn it back on." />
       )}
       {error && <Banner tone="danger" message={error} />}
+      {followDue > 0 && (
+        <View style={{ gap: spacing.sm }}>
+          <Banner
+            tone="warning"
+            title={followDue === 1 ? '1 application needs a follow-up' : `${followDue} applications need a follow-up`}
+            message="No reply for a week or more. Open a job to write a short, polite follow-up email."
+          />
+          <Row>
+            <Button
+              title={followOnly ? 'Show all jobs' : 'Show only these'}
+              variant="secondary"
+              icon={followOnly ? 'list-outline' : 'alarm-outline'}
+              small
+              onPress={() => setFollowOnly(!followOnly)}
+            />
+          </Row>
+        </View>
+      )}
       {loading && !data ? (
         <Loading label="Loading jobs…" />
       ) : data && data.jobs.length === 0 ? (
@@ -171,7 +192,7 @@ export default function TrackerScreen() {
           }
         />
       ) : (
-        data?.jobs.map((job) => (
+        shownJobs.map((job) => (
           <Card key={job.id} onPress={() => router.push(`/tracker/${job.id}`)} style={styles.jobCard}>
             <View style={styles.jobRow}>
               <View style={styles.avatar}>
@@ -186,6 +207,7 @@ export default function TrackerScreen() {
                 </Muted>
                 <View style={styles.metaRow}>
                   <StatusBadge status={job.status} />
+                  {job.follow_up?.due ? <Chip label="Follow up" icon="alarm-outline" tone="warning" /> : null}
                   <Text style={styles.meta}>
                     Applied {formatDate(job.applied_at)} · updated {timeAgo(job.updated_at ?? job.created_at)}
                   </Text>

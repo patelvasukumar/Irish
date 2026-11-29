@@ -77,7 +77,8 @@ def clean_letter(text: str) -> str:
 
 
 _LEARNING = re.compile(
-    r"\b(learn\w*|eager|keen|grow\w*|develop my|build my|new to|explore|curious|interest\w* in)\b", re.I
+    r"\b(learn\w*|eager|keen|grow\w*|develop my|build my|new to|explore|curious|interest\w* in"
+    r"|opportunit\w*|drawn to)\b", re.I
 )
 
 

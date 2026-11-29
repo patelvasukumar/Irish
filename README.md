@@ -20,6 +20,7 @@ Kavya Vasani -> kavyavasani
 | Backend (FastAPI, all components C1–C4, C7, C8, profile) | ✅ First version |
 | Frontend (Expo SDK 58 + Expo Router: web / Android / iOS) | ✅ First version — see [frontend/README.md](frontend/README.md) |
 | Database: PostgreSQL (C5) | ✅ Ready — used when `DATABASE_URL` is set, local JSON file otherwise |
+| Follow-up reminders (C7 + C2) | ✅ First version — reminder after 7 days with no reply, AI follow-up email |
 | Cover letter generator (C2) | ✅ First version — written per job, honesty checks, saved with the application |
 | Semantic match (embeddings + pgvector) | ✅ First version — overall fit, best resume, duplicate postings, similar past jobs |
 | Database: Neo4j | ⏳ Later — an in-memory skill graph is used until then |
@@ -81,6 +82,16 @@ Optional — without it the app keeps data in `data/irish_store.json`.
 Tables are defined in `database/postgres_schema.sql` (one table per collection, record kept as JSONB).
 Empty `DATABASE_URL` again to go back to the JSON file.
 
+### Follow-up reminders (C7 + C2)
+
+When an application is still **Applied** and the company has not replied for `FOLLOW_UP_AFTER_DAYS` (default 7),
+the Tracker shows **"N applications need a follow-up"** and a **Follow up** badge on the job. On the job's page, the
+**Follow-up** card writes a short, polite follow-up email with the free AI model (same honesty checks as the cover
+letter). Irish never sends it: open it in your email app, send it, then press **I sent it** - the reminder restarts and
+comes back once more if there is still no reply (at most `FOLLOW_UP_MAX`, default 2). An automatic "we received your
+application" email does not count as a reply; any other job email from the company does. You can also stop reminders
+for one job.
+
 ### Cover letters (C2)
 
 On the Tailor screen, the **Cover letter** card (between steps 4 and 5) writes a one-page letter for the job with the
@@ -135,6 +146,7 @@ Details: [frontend/README.md](frontend/README.md).
 | Job posting from link / text / screenshot | `POST /postings/link`, `/postings/text`, `/postings/image` |
 | Matching & missing skills + graph context | `POST /match` |
 | Write tailored resume | `POST /tailor` → `PUT /tailored/{id}` to edit |
+| Follow-up reminders + email | `GET /tracker/follow-ups`, `POST /tracker/jobs/{id}/follow-up/draft`, `.../follow-up/sent`, `.../follow-up/mute` |
 | Write / edit / save a cover letter | `POST /cover-letters`, `PUT /cover-letters/{id}`, `POST /cover-letters/{id}/save` |
 | Save as DOCX/PDF/TXT into `history/<company>/` | `POST /tailored/{id}/save`, `GET /history`, `DELETE /history?target=all` |
 | Open job portal → "Waiting to submit" → Mark as submitted → tracker | `POST /applications/{id}/open-portal`, `POST /applications/{id}/submit` |

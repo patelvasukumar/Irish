@@ -252,6 +252,35 @@ export interface Job {
   prompt_success_options?: SuccessAction[] | null;
   created_at: string;
   updated_at?: string;
+  // ---- follow-up reminders
+  follow_up?: FollowUpState;
+  follow_ups?: { at: string; subject: string | null }[];
+  follow_up_draft?: FollowUpDraft | null;
+  follow_up_muted?: boolean;
+}
+
+export interface FollowUpState {
+  due: boolean;
+  /** due | waiting | replied | muted | max_reached | not_waiting */
+  reason: 'due' | 'waiting' | 'replied' | 'muted' | 'max_reached' | 'not_waiting';
+  count: number;
+  max: number;
+  days_since: number;
+  due_at: string | null;
+  last_follow_up_at: string | null;
+  muted: boolean;
+}
+
+export interface FollowUpDraft {
+  subject: string;
+  body: string;
+  llm: { provider: string; model: string };
+  check_skills: string[];
+  check_numbers: string[];
+  edited: boolean;
+  created_at: string;
+  /** Only on the response that wrote it. */
+  warning?: string | null;
 }
 
 export type SuccessAction = 'delete_history' | 'save_zip' | 'stop_tracker';
@@ -260,6 +289,8 @@ export interface JobList {
   jobs: Job[];
   filters: { companies: string[]; cities: string[]; provinces: string[]; statuses: string[] };
   state: { enabled: boolean };
+  /** Jobs that need a follow-up now, counted over all jobs (not only the filtered ones). */
+  follow_ups_due?: number;
 }
 
 export interface EmailResult {

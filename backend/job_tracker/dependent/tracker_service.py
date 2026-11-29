@@ -53,17 +53,26 @@ def add_job(data: dict) -> dict:
 
 
 def list_jobs(**filters) -> dict:
-    jobs = get_store().all(JOBS)
-    return {"jobs": filter_jobs(jobs, **filters), "filters": filter_options(jobs), "state": get_state()}
+    from backend.job_tracker.dependent.followup_service import with_follow_up
+
+    jobs = with_follow_up(get_store().all(JOBS))
+    return {
+        "jobs": filter_jobs(jobs, **filters), "filters": filter_options(jobs), "state": get_state(),
+        # Counted over all jobs, so the reminder shows even when a filter hides them.
+        "follow_ups_due": sum(1 for j in jobs if j["follow_up"]["due"]),
+    }
 
 
 def get_job(job_id: str) -> dict | None:
     job = get_store().get(JOBS, job_id)
     if job:
+        from backend.job_tracker.dependent.followup_service import state as follow_up_state
+
         job["emails"] = sorted(
             get_store().all(EMAILS, where=lambda e: e.get("job_id") == job_id),
             key=lambda e: e.get("received_at", ""),
         )
+        job["follow_up"] = follow_up_state(job, job["emails"])
     return job
 
 

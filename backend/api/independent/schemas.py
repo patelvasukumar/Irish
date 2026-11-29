@@ -41,6 +41,20 @@ class CoverLetterRequest(MatchRequest):
     provider: Literal["ollama", "groq", "gemini", "stub"] | None = None
 
 
+class FollowUpRequest(BaseModel):
+    instructions: str = Field("", max_length=2000)
+    provider: Literal["ollama", "groq", "gemini", "stub"] | None = None
+
+
+class FollowUpEdit(BaseModel):
+    subject: str = Field(..., min_length=3, max_length=300)
+    body: str = Field(..., min_length=10, max_length=20_000)
+
+
+class FollowUpMute(BaseModel):
+    muted: bool
+
+
 class TailoredEdit(BaseModel):
     text: str = Field(..., min_length=10, max_length=60_000)
 

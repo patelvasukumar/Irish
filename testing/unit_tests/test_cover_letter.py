@@ -124,3 +124,10 @@ def test_edit_rechecks_flagged_lines():
     assert fixed["check_skills"] == [] and fixed["check_numbers"] == []
     half = client.put(f"/api/cover-letters/{letter['id']}", json={"text": "I improved sales by 40% last year."}).json()
     assert half["check_numbers"] == []  # only lines that were flagged before stay flagged; this one was removed above
+
+
+def test_interest_in_the_job_is_not_a_claim():
+    missing = ["TypeScript", "Node.js"]
+    text = "I was drawn to this role because of the opportunity to work with React and TypeScript."
+    assert unsupported_skills(text, missing) == []
+    assert unsupported_skills("I build REST APIs with Node.js every day.", missing) == ["Node.js"]

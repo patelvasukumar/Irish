@@ -32,6 +32,7 @@ import {
 } from '@common/dependent';
 
 import { useAction, useLoader } from '../../services/dependent/hooks';
+import { FollowUpPanel } from './FollowUpPanel';
 import { useApi } from '../../services/dependent/settings';
 import { formatDate, place } from '../../services/independent/format';
 import { Job, JOB_STATUSES, JobStatus, SimilarJobs, Tailored, TrackerEmail } from '../../services/independent/types';
@@ -100,6 +101,12 @@ export default function JobDetailScreen() {
           <Button title="Tracker options" icon="trophy-outline" variant="secondary" small onPress={() => setSuccessOpen(true)} />
         )}
       </Card>
+
+      <FollowUpPanel
+        key={`${job.id}:${job.status}:${job.follow_ups?.length ?? 0}`}
+        job={job}
+        onChanged={(changes) => setJob({ ...job, ...changes })}
+      />
 
       <Card title="Details" icon="information-circle-outline">
         <Info label="Applied" value={formatDate(job.applied_at, true)} />
