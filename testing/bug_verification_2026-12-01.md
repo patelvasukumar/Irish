@@ -35,3 +35,9 @@ Logins, History and Tracker now show "Could not load ..." with a **Try again** b
 **Status:** verified fixed. **Fixed by:** Harpreet (eb227d5, 60f84b5). **Tested by:** Kavya, 1 Dec 2026.
 
 A first line of 130 characters now becomes a title ending in "...cloud platforms to", cut at a whole word with no half words. History file names use the same clipping (60 characters).
+
+### Bug 5: "Nice to have" skills are not counted as required
+
+**Status:** verified fixed. **Fixed by:** Harpreet (eb227d5). **Tested by:** Kavya, 1 Dec 2026.
+
+Posting with "Requirements: Python, SQL" and "Nice to have: React, TypeScript": required = Python, SQL; optional = React, TypeScript. Optional skills no longer lower the match score.
