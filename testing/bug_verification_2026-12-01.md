@@ -83,3 +83,9 @@ Typing `ON` in Profile is saved as `Ontario`, so the filters show one value.
 **Status:** verified fixed. **Fixed by:** Harpreet (e4e2d61). **Tested by:** Kavya, 1 Dec 2026.
 
 "Saved in history/..." is now a toast, not an inline banner, so the buttons below no longer move.
+
+### Bug 14: Tabs have accessible labels
+
+**Status:** verified fixed. **Fixed by:** Harpreet (b4c154a). **Tested by:** Kavya, 1 Dec 2026.
+
+Bottom tabs have `tabBarAccessibilityLabel`, and segment buttons have `accessibilityRole="tab"` and `accessibilityLabel`.
