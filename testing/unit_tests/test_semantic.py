@@ -29,6 +29,10 @@ DEV = ("Junior Python Developer at Northwind Apps, Ottawa ON. Build web apps wit
        "React and PostgreSQL. Write unit tests, use Git, work in an Agile team.")
 DEV_REWORDED = ("Junior Python Developer at Northwind Apps, Ottawa ON. We build web apps with Python, Flask, "
                 "React and PostgreSQL. You write unit tests, use Git and work in an Agile team.")
+# Same company, different role: a separate application (same company + title would be
+# treated by /api/apply as the job already in the tracker).
+DEV_SIMILAR = ("Junior Python Web Developer at Northwind Apps, Ottawa ON. We build web apps with Python, Flask, "
+               "React and PostgreSQL. You write unit tests, use Git and work in an Agile team.")
 NURSE = ("Registered Nurse at Riverside Hospital, Kingston ON. Patient care, medication, vital signs, "
          "night shifts, CNO registration required.")
 DEV_RESUME = ("Sam Lee. Python developer. Skills: Python, Flask, React, PostgreSQL, Git, unit tests, Agile. "
@@ -108,8 +112,10 @@ def test_semantic_api_flow(fake_model):
 
     # 4. Similar past applications, with their outcome
     client.patch(f"/api/tracker/jobs/{job['id']}", json={"status": "Interview in progress"})
-    tailored2 = client.post("/api/tailor", json={"resume_id": dev_resume["id"], "posting_id": again["id"]}).json()
+    other = client.post("/api/postings/text", json={"text": DEV_SIMILAR}).json()
+    tailored2 = client.post("/api/tailor", json={"resume_id": dev_resume["id"], "posting_id": other["id"]}).json()
     job2 = client.post("/api/apply", json={"tailored_id": tailored2["id"]}).json()["job"]
+    assert job2["id"] != job["id"]
     similar = client.get(f"/api/tracker/jobs/{job2['id']}/similar").json()
     assert similar["available"] and similar["jobs"][0]["job_id"] == job["id"]
     assert similar["jobs"][0]["status"] == "Interview in progress"

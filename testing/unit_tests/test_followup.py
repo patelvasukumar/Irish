@@ -60,10 +60,24 @@ def test_parse_email_splits_subject():
 
 
 # ---- API -----------------------------------------------------------------------------
+_job_count = 0
+
+
 def _applied_job(days_ago: int) -> dict:
-    """Full flow (resume -> posting -> tailor -> apply), then move the applied date back."""
+    """Full flow (resume -> posting -> tailor -> apply), then move the applied date back.
+
+    Each call uses its own job title: /api/apply returns the existing tracker job for
+    the same company + title (no duplicate 'Applied' rows), and these tests need new jobs.
+    """
+    global _job_count
+    _job_count += 1
+    text = POSTING.replace(
+        "Job Title: Junior Full Stack Developer",
+        f"Job Title: Junior Full Stack Developer (follow-up test {_job_count})",
+        1,
+    )
     resume = client.post("/api/resumes/text", json={"name": "FU resume", "text": RESUME}).json()
-    posting = client.post("/api/postings/text", json={"text": POSTING}).json()
+    posting = client.post("/api/postings/text", json={"text": text}).json()
     tailored = client.post("/api/tailor", json={"resume_id": resume["id"], "posting_id": posting["id"]}).json()
     job = client.post("/api/apply", json={"tailored_id": tailored["id"]}).json()["job"]
     get_store().update(JOBS, job["id"], {"applied_at": _days_ago(days_ago)})
