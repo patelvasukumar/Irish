@@ -23,3 +23,9 @@ Harpreet fixed these in `POST /api/apply`, and his tests for that route pass. Bu
 | 11 | No link to open when a login is chosen | **Still open.** Open portal with a login, on a posting with no link, returned `open_url: null`. |
 
 ## Verified fixed
+
+### Bug 3: Screens show an error with retry when the backend is down
+
+**Status:** verified fixed. **Fixed by:** Harpreet (15055e1). **Tested by:** Kavya, 1 Dec 2026.
+
+Logins, History and Tracker now show "Could not load ..." with a **Try again** button when loading fails and there is no data. They no longer show "No saved logins" or "No saved resumes". Checked in `CredentialsScreen.tsx`, `HistoryScreen.tsx` and `TrackerScreen.tsx`.
