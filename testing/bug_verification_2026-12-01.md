@@ -53,3 +53,9 @@ Posting with "Requirements: Python, SQL" and "Nice to have: React, TypeScript": 
 **Status:** verified fixed. **Fixed by:** Harpreet (eb227d5). **Tested by:** Kavya, 1 Dec 2026.
 
 `github.com/alex` gives no skills. "Git" is matched only when Git, GitLab or Bitbucket is written.
+
+### Bug 8: Role guess is correct for Data Engineer
+
+**Status:** verified fixed. **Fixed by:** Harpreet (2bda100). **Tested by:** Kavya, 1 Dec 2026.
+
+`skills_for_title("Senior Data Engineer")` returns **Data Engineer**, not Data Analyst.
