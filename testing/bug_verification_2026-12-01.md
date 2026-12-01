@@ -65,3 +65,9 @@ Posting with "Requirements: Python, SQL" and "Nice to have: React, TypeScript": 
 **Status:** verified fixed. **Fixed by:** Harpreet (11000a0). **Tested by:** Kavya, 1 Dec 2026.
 
 `https://example.com/` is read (27 words). Only near-empty pages are rejected now.
+
+### Bug 10: No "Unknown company" placeholder in the tracker
+
+**Status:** verified fixed. **Fixed by:** Harpreet (31e6cd1). **Tested by:** Kavya, 1 Dec 2026.
+
+Submitted a posting with no company through the current flow: the job is saved with company empty, and the Tracker company filter lists only real companies.
