@@ -59,3 +59,9 @@ Posting with "Requirements: Python, SQL" and "Nice to have: React, TypeScript": 
 **Status:** verified fixed. **Fixed by:** Harpreet (2bda100). **Tested by:** Kavya, 1 Dec 2026.
 
 `skills_for_title("Senior Data Engineer")` returns **Data Engineer**, not Data Analyst.
+
+### Bug 9: Read posting from link works on simple pages
+
+**Status:** verified fixed. **Fixed by:** Harpreet (11000a0). **Tested by:** Kavya, 1 Dec 2026.
+
+`https://example.com/` is read (27 words). Only near-empty pages are rejected now.
