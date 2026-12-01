@@ -440,8 +440,12 @@ export default function TailorScreen() {
     await saveQueue.current;
     const id = slot.current.id;
     if (!id) return;
-    const r = await run('submit', () => api.submitApplication(id), 'Submitted – moved to the Job Tracker');
+    const r = await run('submit', () => api.submitApplication(id));
     if (!r) return;
+    toast(
+      r.already_applied ? 'Already in the Job Tracker for this posting' : 'Submitted – moved to the Job Tracker',
+      r.already_applied ? 'info' : 'success',
+    );
     setApps((list) => (list ?? []).filter((a) => a.id !== id));
     startBlank();
     setSubmitted({ jobId: r.job.id, text: [r.job.title, r.job.company].filter(Boolean).join(' · ') });

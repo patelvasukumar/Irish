@@ -5,6 +5,8 @@ from fastapi.testclient import TestClient
 
 from backend.applications.independent.application_rules import (
     current_step,
+    login_matches_posting,
+    portal_target,
     progress_percent,
     recent_upload_entries,
     resets_for,
@@ -24,8 +26,10 @@ def _upload(name="resume.txt"):
     return r.json()
 
 
-def _posting():
-    r = client.post("/api/postings/text", json={"text": POSTING})
+def _posting(title: str | None = None):
+    """The sample posting; a title makes it a different job (the tracker skips duplicates)."""
+    text = POSTING.replace("Job Title: Junior Full Stack Developer", f"Job Title: {title}", 1) if title else POSTING
+    r = client.post("/api/postings/text", json={"text": text})
     assert r.status_code == 200, r.text
     return r.json()
 
@@ -72,7 +76,7 @@ def test_popup_lists_follow_tracker_order_and_hide_used_uploads():
 # ---- API flow ---------------------------------------------------------------
 def test_application_full_flow_to_tracker():
     resume = _upload("my_resume.txt")
-    posting = _posting()
+    posting = _posting("Junior Full Stack Developer (full flow)")
 
     r = client.post("/api/applications", json={})
     assert r.status_code == 200, r.text
@@ -110,6 +114,7 @@ def test_application_full_flow_to_tracker():
     assert r.status_code == 200, r.text
     job = r.json()["job"]
     assert job["status"] == "Applied" and job["resume_id"] == t["id"] and job["company"] == "Maple Software"
+    assert r.json()["already_applied"] is False and job["posting_id"] == posting["id"]
     assert all(a["id"] != app_id for a in client.get("/api/applications").json())
     assert client.post(f"/api/applications/{app_id}/submit").status_code == 409
     assert client.patch(f"/api/applications/{app_id}", json={"match_score": 10}).status_code == 409
@@ -190,3 +195,57 @@ def test_profile_resume_needs_a_saved_profile():
     assert r.status_code == 200 and r.json()["resume_name"] == "My profile" and r.json()["resume_id"] is None
     assert client.get("/api/applications/resume-options").json()["profile"]["saved"] is True
     client.delete(f"/api/applications/{app['id']}")
+
+
+# ---- applying on the portal: same checks as /apply ---------------------------
+def _ready_application(title: str) -> dict:
+    """An application at step 5 (tailored resume written) for its own posting."""
+    resume = _upload()
+    posting = _posting(title)
+    t = client.post("/api/tailor", json={"resume_id": resume["id"], "posting_id": posting["id"]}).json()
+    return client.post("/api/applications", json={
+        "resume_id": resume["id"], "resume_source": "upload", "posting_id": posting["id"],
+        "match_score": 60, "tailored_id": t["id"]}).json()
+
+
+def test_login_rules():
+    cred = {"company": "Maple Software", "domain": "maple.wd3.myworkdayjobs.com",
+            "site_url": "https://maple.wd3.myworkdayjobs.com/"}
+    assert login_matches_posting(cred, "https://maple.wd3.myworkdayjobs.com/en-US/job/1", None)
+    assert not login_matches_posting(cred, "https://oak.wd5.myworkdayjobs.com/job/2", "Maple Software")
+    assert login_matches_posting(cred, None, "maple software")  # no link: the company must match
+    assert not login_matches_posting(cred, None, "Oak Labs")
+    assert portal_target("https://x.ca/job", None) == ("https://x.ca/job", "manual")
+    assert portal_target(None, cred)[0] == "https://maple.wd3.myworkdayjobs.com/"
+
+
+def test_submitting_the_same_posting_twice_makes_one_tracker_job():
+    first = _ready_application("Junior Full Stack Developer (duplicate check)")
+    r1 = client.post(f"/api/applications/{first['id']}/submit").json()
+    second = _ready_application("Junior Full Stack Developer (duplicate check)")
+    r2 = client.post(f"/api/applications/{second['id']}/submit").json()
+    assert r1["already_applied"] is False and r2["already_applied"] is True
+    assert r2["job"]["id"] == r1["job"]["id"]
+    assert r2["application"]["job_id"] == r1["job"]["id"]
+    jobs = client.get("/api/tracker/jobs", params={"search": "duplicate check"}).json()["jobs"]
+    assert len(jobs) == 1
+
+
+def test_open_portal_checks_the_login_and_falls_back_to_the_company_site():
+    app = _ready_application("Junior Full Stack Developer (portal check)")
+    other = client.post("/api/credentials", json={
+        "company": "Oak Labs", "site_url": "https://oak.wd5.myworkdayjobs.com/", "username": "me@example.com",
+        "password": "pw", "permission_to_apply": True}).json()
+    r = client.post(f"/api/applications/{app['id']}/open-portal", json={"credential_id": other["id"]})
+    assert r.status_code == 400 and "Oak Labs" in r.json()["detail"]
+
+    maple = client.post("/api/credentials", json={
+        "company": "Maple Software", "site_url": "https://maple.wd3.myworkdayjobs.com/", "username": "me@example.com",
+        "password": "pw", "permission_to_apply": True}).json()
+    r = client.post(f"/api/applications/{app['id']}/open-portal", json={"credential_id": maple["id"]})
+    assert r.status_code == 200, r.text
+    # The pasted posting has no link, so the company's site from the saved login is opened.
+    assert r.json()["open_url"] == "https://maple.wd3.myworkdayjobs.com/"
+    assert "no link" in r.json()["automation"]
+    for cred in (other, maple):
+        client.delete(f"/api/credentials/{cred['id']}")

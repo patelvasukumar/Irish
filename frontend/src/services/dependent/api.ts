@@ -169,7 +169,8 @@ export class ApiClient {
       { credential_id },
     );
   /** "Mark as submitted": adds the job to the tracker. */
-  submitApplication = (id: string) => this.post<{ application: Application; job: Job }>(`/applications/${id}/submit`);
+  submitApplication = (id: string) =>
+    this.post<{ application: Application; job: Job; already_applied: boolean }>(`/applications/${id}/submit`);
   resumeOptions = () => this.get<ResumeOptions>('/applications/resume-options');
   apply = (tailored_id: string, credential_id: string | null) =>
     this.post<{ job: Job; automation: string; open_url: string | null; already_applied: boolean }>('/apply', { tailored_id, credential_id });

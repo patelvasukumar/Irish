@@ -142,3 +142,34 @@ def recent_upload_entries(resumes: list[dict], used_resume_ids: set[str]) -> lis
         for r in resumes
         if r.get("source", "upload") != "tailored" and r.get("id") not in used_resume_ids
     ]
+
+
+# ---- applying on the job portal ---------------------------------------------
+def login_matches_posting(cred: dict, posting_url: str | None, company: str | None) -> bool:
+    """A saved login may only be used on the posting's own website (or, with no link, its company)."""
+    from urllib.parse import urlparse
+
+    cred_domain = (cred.get("domain") or urlparse(cred.get("site_url") or "").hostname or "").lower()
+    if posting_url:
+        host = (urlparse(posting_url).hostname or "").lower()
+        if not cred_domain or not host:
+            return False
+        return host == cred_domain or host.endswith("." + cred_domain) or cred_domain.endswith("." + host)
+    return bool(company) and company.strip().lower() == (cred.get("company") or "").strip().lower()
+
+
+def login_mismatch_message(cred: dict, company: str | None) -> str:
+    return (
+        f"The saved login is for {cred.get('company') or 'another company'}, "
+        f"not for this posting{f' ({company})' if company else ''}. "
+        "Choose that company's login, or apply by hand."
+    )
+
+
+def portal_target(posting_url: str | None, cred: dict | None) -> tuple[str | None, str]:
+    """Which page to open and what the app may do there: (open_url, automation)."""
+    if not cred:
+        return posting_url, "manual"
+    if posting_url:
+        return posting_url, "permitted - open the site to finish applying"
+    return cred.get("site_url"), "permitted - this posting has no link; open the company's site to finish applying"

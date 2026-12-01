@@ -15,12 +15,15 @@ from backend.applications.independent.application_rules import (
     RESUME_SOURCES,
     SUBMITTED,
     ApplicationError,
+    login_matches_posting,
+    login_mismatch_message,
+    portal_target,
     recent_upload_entries,
     resets_for,
     submitted_resume_entries,
     with_progress,
 )
-from backend.job_tracker.dependent.tracker_service import add_job
+from backend.job_tracker.dependent.tracker_service import add_job, find_job_for_posting
 from backend.job_tracker.independent.filters import filter_jobs
 from backend.profile.dependent.profile_service import get_profile
 from backend.storage.dependent.store import (
@@ -178,17 +181,18 @@ def open_portal(app_id: str, credential_id: str | None) -> dict:
         raise ApplicationError("This application is already submitted.", 409)
     if not app.get("tailored_id"):
         raise ApplicationError("Write the tailored resume first.")
-    automation = "manual"
+    cred = None
     if credential_id:
         cred = _require(CREDENTIALS, credential_id, "credential")
         if not cred.get("permission_to_apply"):
             raise ApplicationError("You have not given permission to apply on this website.", 403)
-        # Browser automation (sign in + apply) is a later step; the app never
-        # opens a site without this permission.
-        automation = "permitted - open the site to finish applying"
+        if not login_matches_posting(cred, app.get("url"), app.get("company")):
+            raise ApplicationError(login_mismatch_message(cred, app.get("company")))
+    # Browser automation (sign in + apply) is a later step; the app never
+    # opens a site without this permission.
+    open_url, automation = portal_target(app.get("url"), cred)
     row = get_store().update(APPLICATIONS, app_id, {"portal_opened_at": _now(), "credential_id": credential_id})
-    return {"application": with_progress(row), "open_url": app.get("url"), "automation": automation}
-
+    return {"application": with_progress(row), "open_url": open_url, "automation": automation}
 
 def submit_application(app_id: str) -> dict:
     """'Mark as submitted': add the job to the tracker and leave the in-progress list."""
@@ -198,15 +202,19 @@ def submit_application(app_id: str) -> dict:
     if not app.get("tailored_id"):
         raise ApplicationError("Write the tailored resume first.")
     tailored = _require(TAILORED, app["tailored_id"], "tailored resume")
-    job = add_job({
-        "title": app.get("title") or tailored.get("title"),
-        "company": app.get("company") or tailored.get("company"),
-        "city": app.get("city"), "province": app.get("province"),
-        "url": app.get("url"), "resume_id": app["tailored_id"],
-    })
+    title = app.get("title") or tailored.get("title")
+    company = app.get("company") or tailored.get("company")
+    # The same posting is never added to the tracker twice: link to the job that is already there.
+    job = find_job_for_posting(app.get("posting_id"), app.get("url"), company, title)
+    already_applied = job is not None
+    if job is None:
+        job = add_job({
+            "title": title, "company": company,
+            "city": app.get("city"), "province": app.get("province"),
+            "url": app.get("url"), "resume_id": app["tailored_id"], "posting_id": app.get("posting_id"),
+        })
     row = get_store().update(APPLICATIONS, app_id, {"status": SUBMITTED, "submitted_at": _now(), "job_id": job["id"]})
-    return {"application": with_progress(row), "job": job}
-
+    return {"application": with_progress(row), "job": job, "already_applied": already_applied}
 
 # ---- the "Choose a resume" popup -------------------------------------------
 def resume_options() -> dict:
