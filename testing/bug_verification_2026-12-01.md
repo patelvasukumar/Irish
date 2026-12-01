@@ -41,3 +41,9 @@ A first line of 130 characters now becomes a title ending in "...cloud platforms
 **Status:** verified fixed. **Fixed by:** Harpreet (eb227d5). **Tested by:** Kavya, 1 Dec 2026.
 
 Posting with "Requirements: Python, SQL" and "Nice to have: React, TypeScript": required = Python, SQL; optional = React, TypeScript. Optional skills no longer lower the match score.
+
+### Bug 6: Kafka, Spark, Airflow and pytest are detected
+
+**Status:** verified fixed. **Fixed by:** Harpreet (eb227d5, 340b0ad). **Tested by:** Kavya, 1 Dec 2026.
+
+"Kafka, Spark, Airflow and pytest" gives pytest, Kafka, Apache Spark and Airflow.
