@@ -1,0 +1,25 @@
+# Bug verification: 24 Nov 2026 bug report (retested 1 Dec 2026)
+
+**Tested by:** Kavya Vasani
+**Fixes by:** Harpreet (commits from 29 Nov 2026)
+**Code tested:** `origin/vasupatel` at `86363a4`, which includes Harpreet's fixes, Vasu's new Tailor flow and Chaitanya's features
+**Original report:** `testing/bug_report_2026-11-24.md`
+
+## How I tested
+
+- Ran Harpreet's regression tests, `testing/unit_tests/test_bug_report_fixes.py`: 16 passed. The full suite gave 58 passed and 5 skipped (the skipped ones need PostgreSQL).
+- Retested each bug with my own input, using the same steps as the original report.
+- Tested the apply bugs (1, 2, 10, 11) through the flow the app uses now: Tailor, then **Open portal** (`/api/applications/{id}/open-portal`), then **Mark as submitted** (`/api/applications/{id}/submit`). I also tested the old `/api/apply` route.
+- Checked the frontend bugs (3, 13, 14) in the screen code.
+
+## Not fixed yet in the app (3 bugs)
+
+Harpreet fixed these in `POST /api/apply`, and his tests for that route pass. But since Vasu's change, the Tailor screen no longer calls `/api/apply`. It uses `open_portal()` and `submit_application()` in `backend/applications/dependent/application_service.py`, which don't have the fixes. See `docs/report/merge_overlap_report_2026-12-01.md`, section 3.
+
+| # | Bug | Result through the app's current flow |
+|---|---|---|
+| 1 | Apply creates duplicate tracker jobs | **Still open.** Submitting two applications for the same posting gave 2 tracker rows. |
+| 2 | Login not checked against the posting's company | **Still open.** Open portal with an "Other Company" login on a Maple Software posting returned 200 "permitted - open the site to finish applying". |
+| 11 | No link to open when a login is chosen | **Still open.** Open portal with a login, on a posting with no link, returned `open_url: null`. |
+
+## Verified fixed
