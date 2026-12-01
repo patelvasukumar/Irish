@@ -10,6 +10,7 @@ from backend.storage.dependent.store import COVER_LETTERS, POSTINGS, RESUMES, TA
 from backend.text_generation.dependent.cover_letter_writer import write_cover_letter
 from backend.text_generation.independent.cover_letter_prompts import number_keys
 from backend.text_recognition.independent.skill_extractor import extract_skills
+from configuration.google_cloud_upload import upload_if_enabled
 from configuration.local_save import safe_name, save_resume
 from configuration.settings import settings
 
@@ -94,7 +95,8 @@ def save_cover_letter(letter_id: str, body: SaveRequest):
     path = save_resume(company, name, letter["text"], body.format)
     rel = path.relative_to(settings.history_dir).as_posix()
     get_store().update(COVER_LETTERS, letter_id, {"saved_path": rel})
-    return {"saved": rel, "download_url": f"{settings.api_prefix}/history/download?path={rel}"}
+    return {"saved": rel, "download_url": f"{settings.api_prefix}/history/download?path={rel}",
+            **upload_if_enabled(path)}
 
 
 @router.delete("/{letter_id}")

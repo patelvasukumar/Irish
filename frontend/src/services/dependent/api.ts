@@ -150,7 +150,7 @@ export class ApiClient {
     });
 
   saveTailored = (id: string, format: 'pdf' | 'docx' | 'txt', file_name?: string, company?: string) =>
-    this.post<{ saved: string; download_url: string }>(`/tailored/${id}/save`, {
+    this.post<{ saved: string; download_url: string; cloud?: string | null }>(`/tailored/${id}/save`, {
       format,
       file_name: file_name || null,
       company: company || null,

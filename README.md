@@ -168,6 +168,18 @@ otherwise they are kept in the normal store and searched in the app. Set `EMBEDD
 pgvector on Windows: build it with Visual Studio C++ tools (`nmake /F Makefile.win`, see https://github.com/pgvector/pgvector#windows)
 and copy `vector.dll`, `vector.control` and `sqlector--*.sql` into the PostgreSQL folder.
 
+### Google Cloud copy of saved resumes (optional)
+
+Every resume and cover letter saved into `history/<company>/` can also be copied to Google Cloud Storage:
+
+1. `pip install google-cloud-storage`
+2. Create a bucket, then in `.env` set `GCS_BUCKET=your-bucket` and either `GCS_CREDENTIALS_FILE=` (a service-account
+   key `.json` kept **outside** this repository) or sign in once with `gcloud auth application-default login`.
+
+Files go to `gs://<bucket>/resumes/<company>/<file>`; the save response shows the `cloud` address. Deleting from history
+(`DELETE /history?target=all` or a file name) also deletes the cloud copy. The local file is always kept: a cloud error
+is shown as `cloud_error` and never stops the save.
+
 ### OCR setup (C3)
 
 Install Tesseract for Windows from https://github.com/UB-Mannheim/tesseract/wiki and, if it is not on PATH, set

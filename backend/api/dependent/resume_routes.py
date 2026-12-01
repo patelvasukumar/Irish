@@ -36,6 +36,8 @@ from backend.text_generation.independent.prompts import recheck_after_edit
 from backend.text_recognition.dependent.posting_reader import PostingFetchError, fetch_posting
 from backend.text_recognition.independent.file_reader import read_file
 from backend.text_recognition.independent.skill_extractor import analyse_document, clip_text
+from configuration.google_cloud_delete import delete_if_enabled
+from configuration.google_cloud_upload import upload_if_enabled
 from configuration.local_delete import delete_resume
 from configuration.local_save import list_history, safe_name, save_resume
 from configuration.settings import settings
@@ -243,7 +245,8 @@ def save_tailored(tailored_id: str, body: SaveRequest):
     path = save_resume(company, name, tailored["text"], body.format)
     rel = path.relative_to(settings.history_dir).as_posix()
     get_store().update(TAILORED, tailored_id, {"saved_path": rel})
-    return {"saved": rel, "download_url": f"{settings.api_prefix}/history/download?path={rel}"}
+    return {"saved": rel, "download_url": f"{settings.api_prefix}/history/download?path={rel}",
+            **upload_if_enabled(path)}
 
 
 # ---- History ----------------------------------------------------------------
@@ -263,9 +266,10 @@ def download_history(path: str):
 @router.delete("/history", summary="Delete 'all' saved resumes or one file name")
 def delete_history_files(target: str):
     try:
-        return {"deleted": delete_resume(target)}
+        deleted = delete_resume(target)
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
+    return {"deleted": deleted, **delete_if_enabled(target)}
 
 
 # ---- Apply -------------------------------------------------------------------

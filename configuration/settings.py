@@ -103,7 +103,10 @@ class Settings:
     follow_up_max: int = int(_env("FOLLOW_UP_MAX", "2"))
 
     # ---- Google Cloud storage (optional) -----------------------------------
+    # Every saved resume / cover letter is also copied to gs://<bucket>/resumes/ when this is set.
     gcs_bucket: str = _env("GCS_BUCKET")
+    # Service-account key .json kept OUTSIDE the repository (empty = default gcloud login).
+    gcs_credentials_file: str = _env("GCS_CREDENTIALS_FILE")
 
 
 settings = Settings()

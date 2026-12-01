@@ -432,7 +432,7 @@ export default function TailorScreen() {
     if (s) {
       setSavedPath(s.saved);
       // A toast, not a banner: an inline message pushed the buttons below down (bug 13).
-      toast(`Saved in history/${s.saved}`, 'success');
+      toast(`Saved in history/${s.saved}${s.cloud ? ' and Google Cloud' : ''}`, 'success');
     }
   };
 
