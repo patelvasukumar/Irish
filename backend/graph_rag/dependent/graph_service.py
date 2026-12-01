@@ -18,6 +18,9 @@ from backend.graph_rag.independent.skill_graph import MIN_TITLE_POSTINGS, SkillG
 from configuration.settings import settings
 
 log = logging.getLogger("irish.graph")
+# Neo4j sends notices such as "label Skill does not exist" for an empty database.
+# They are not errors, so only real problems are shown in the terminal.
+logging.getLogger("neo4j.notifications").setLevel(logging.ERROR)
 
 
 def _fallback(method):
@@ -112,11 +115,8 @@ class Neo4jSkillGraph(SkillGraph):
     @_fallback
     def stats(self) -> dict:
         rows = self._run(
-            "CALL { MATCH (s:Skill) RETURN count(s) AS skills } "
-            "CALL { MATCH ()-[r:RELATED_TO]->() RETURN count(r) AS relations } "
-            "CALL { MATCH (t:JobTitle) RETURN count(t) AS job_titles } "
-            "CALL { MATCH (p:Posting) RETURN count(p) AS postings_learned } "
-            "RETURN skills, relations, job_titles, postings_learned"
+            "RETURN COUNT { (s:Skill) } AS skills, COUNT { ()-[:RELATED_TO]->() } AS relations, "
+            "COUNT { (t:JobTitle) } AS job_titles, COUNT { (p:Posting) } AS postings_learned"
         )
         return {"backend": self.backend_name, **dict(rows[0])} if rows else SkillGraph.stats(self)
 
