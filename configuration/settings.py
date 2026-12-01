@@ -95,6 +95,8 @@ class Settings:
     imap_user: str = _env("IMAP_USER")
     imap_password: str = _env("IMAP_PASSWORD")  # use an app password
     imap_folder: str = _env("IMAP_FOLDER", "INBOX")
+    # The agent checks the mailbox by itself this often (minutes); 0 = only with the "Check mailbox" button.
+    mailbox_check_minutes: int = int(_env("MAILBOX_CHECK_MINUTES", "30"))
 
     # Follow-up reminders: remind after this many days with no reply, at most this many times.
     follow_up_after_days: int = int(_env("FOLLOW_UP_AFTER_DAYS", "7"))

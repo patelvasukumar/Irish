@@ -35,7 +35,7 @@ Kavya Vasani -> kavyavasani
 | C4 | Graph RAG | `backend/graph_rag` | Neo4j when configured, in-memory skill graph otherwise |
 | C5 | Data store | `backend/storage` | PostgreSQL (`DATABASE_URL`), local JSON file fallback |
 | — | Semantic match | `backend/semantic_match` | fastembed `bge-small-en-v1.5` (free, offline) + pgvector, in-app search fallback |
-| C7 | Job tracker agent | `backend/job_tracker` | Rule-based email classifier, read-only IMAP mailbox |
+| C7 | Job tracker agent | `backend/job_tracker` | Rule-based email classifier, read-only IMAP mailbox checked on a schedule |
 | C8 | Credential manager | `backend/credential_manager` | Fernet-encrypted logins, local key file only |
 | — | Profile form | `backend/profile` | Builds a resume when the user has none |
 
@@ -96,6 +96,19 @@ Optional — without it the app keeps data in `data/irish_store.json`.
 
 Tables are defined in `database/postgres_schema.sql` (one table per collection, record kept as JSONB).
 Empty `DATABASE_URL` again to go back to the JSON file.
+
+### Job tracker agent and mailbox (C7)
+
+Set `IMAP_USER` and `IMAP_PASSWORD` (a Gmail **app password**) in `.env`. The agent then checks the mailbox by itself
+every `MAILBOX_CHECK_MINUTES` (default 30) while the backend runs, and also when you press **Check mailbox**. The mailbox
+is opened read-only, so nothing is marked as read, moved or deleted.
+
+- HTML-only emails (Workday, Greenhouse) are read as text to find the status.
+- The company comes from the sender, including Workday senders such as `Maple @ Workday <maple@myworkday.com>`.
+- An email goes to the job with the same title at that company; with no title, to the newest application there that is
+  still open. A job that is not in the tracker yet is added with the title from the subject.
+- Only the subject, sender, time and a link that opens the email (Gmail) are saved, never the email body (risk R9).
+- `GET /tracker/state` shows when the mailbox was last checked and what was found.
 
 ### Follow-up reminders (C7 + C2)
 

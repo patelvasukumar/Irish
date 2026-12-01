@@ -12,7 +12,9 @@ from backend.job_tracker.independent.email_classifier import (
     JobStatus,
     classify_email,
     guess_company_from_sender,
+    same_company,
     should_auto_update,
+    title_from_subject,
 )
 from backend.job_tracker.independent.filters import filter_jobs, filter_options
 from backend.storage.dependent.store import EMAILS, JOBS, get_store
@@ -115,17 +117,43 @@ def delete_job(job_id: str) -> bool:
 
 
 # ---- emails (C7 agent) ---------------------------------------------------
-def _match_job(company: str | None, subject: str) -> dict | None:
+_CLOSED = {JobStatus.REJECTED.value, JobStatus.SUCCESSFUL.value}
+
+
+def _title_in(job: dict, text: str, title: str | None) -> bool:
+    job_title = (job.get("title") or "").lower()
+    if not job_title:
+        return False
+    if job_title in text:
+        return True
+    t = (title or "").lower()
+    return bool(t) and (t in job_title or job_title in t)
+
+
+def _newest_open(jobs: list[dict]) -> dict:
+    """The application the email most likely answers: the newest one that is still open."""
+    open_jobs = [j for j in jobs if j.get("status") not in _CLOSED] or jobs
+    return max(open_jobs, key=lambda j: j.get("applied_at") or "")
+
+
+def _match_job(company: str | None, subject: str, snippet: str = "", title: str | None = None) -> dict | None:
+    """Which tracker job an email is about (risk R8: the user can relink it by hand)."""
     jobs = get_store().all(JOBS)
-    subject_l = (subject or "").lower()
+    text = f"{subject}\n{snippet}".lower()
     if company:
-        same = [j for j in jobs if (j.get("company") or "").lower() == company.lower()]
+        same = [j for j in jobs if same_company(j.get("company"), company)]
         if same:
-            titled = [j for j in same if (j.get("title") or "").lower() in subject_l]
-            return (titled or same)[0]
-    for job in jobs:
-        if (job.get("company") or "").lower() and (job["company"].lower() in subject_l):
-            return job
+            titled = [j for j in same if _title_in(j, text, title)]
+            return _newest_open(titled or same)
+    # No company from the sender: the company or the job title named in the email.
+    named = [j for j in jobs if j.get("company") and j["company"].lower() in text]
+    if named:
+        titled = [j for j in named if _title_in(j, text, title)]
+        return _newest_open(titled or named)
+    if title:
+        titled = [j for j in jobs if _title_in(j, text, title)]
+        if len(titled) == 1:
+            return titled[0]
     return None
 
 
@@ -143,11 +171,14 @@ def ingest_email(subject: str, sender: str, snippet: str = "", received_at: str 
         return {**result, "status": None}
 
     company = guess_company_from_sender(sender)
-    job = _match_job(company, subject)
+    title = title_from_subject(subject)
+    job = _match_job(company, subject, snippet, title)
     created = False
     if job is None:
-        job = add_job({"title": subject[:120], "company": company,
+        # The agent adds a job it does not know yet (flow step 10).
+        job = add_job({"title": title or subject[:120], "company": company,
                        "status": (result["status"] or JobStatus.APPLIED).value})
+        get_store().update(JOBS, job["id"], {"source": "email"})
         created = True
 
     # Only the link, time, subject and sender are saved - never the full body (R9).

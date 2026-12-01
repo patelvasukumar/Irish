@@ -70,17 +70,89 @@ def classify_email(subject: str, sender: str, snippet: str = "") -> dict:
     return {"is_job": False, "status": None, "confidence": 0.0, "reason": "no job signals"}
 
 
+_ATS_DOMAINS = {"myworkday", "workday", "greenhouse", "lever", "icims", "smartrecruiters", "ashbyhq",
+                "successfactors", "taleo", "jobvite", "bamboohr", "workable"}
+_MAIL_DOMAINS = {"gmail", "outlook", "hotmail", "yahoo", "live", "icloud", "proton", "protonmail"}
+_NO_NAME = re.compile(r"(?i)^(no-?reply|do-?not-?reply|notifications?|jobs|careers|talent|recruiting|hr|info)$")
+
+
 def guess_company_from_sender(sender: str) -> str | None:
-    """'Shopify Careers <no-reply@shopify.com>' -> 'Shopify'."""
+    """
+    'Shopify Careers <no-reply@shopify.com>'           -> 'Shopify'
+    'Maple Software @ Workday <maple@myworkday.com>'   -> 'Maple Software'
+    'Workday <maple@myworkday.com>'                    -> 'Maple'  (the Workday tenant)
+    """
+    addr = re.search(r"([\w.+-]+)@([\w-]+)\.", sender or "")
+    if addr and addr.group(2).lower() in _MAIL_DOMAINS:
+        return None  # a person writing from a personal mailbox: the name is not a company
     name = re.match(r"\s*\"?([^\"<]+?)\"?\s*<", sender or "")
     if name:
-        cleaned = re.sub(r"(?i)\b(careers?|recruiting|talent( acquisition)?|hr|jobs|team|no-?reply)\b", "", name.group(1))
-        cleaned = cleaned.strip(" -|,")
-        if cleaned:
+        cleaned = re.sub(r"(?i)\s*@\s*(workday|greenhouse|lever|icims|smartrecruiters)\b.*$", "", name.group(1))
+        cleaned = re.sub(r"(?i)\b(careers?|recruiting|recruitment|talent( acquisition)?|hr|jobs|team|no-?reply)\b", "", cleaned)
+        cleaned = re.sub(r"\s{2,}", " ", cleaned).strip(" -|,")
+        if cleaned and cleaned.lower() not in _ATS_DOMAINS:
             return cleaned
-    domain = re.search(r"@([\w-]+)\.", sender or "")
-    if domain and domain.group(1).lower() not in {"gmail", "outlook", "hotmail", "yahoo", "myworkday", "greenhouse", "lever", "icims"}:
-        return domain.group(1).capitalize()
+    if not addr:
+        return None
+    local, domain = addr.group(1), addr.group(2).lower()
+    if domain in _ATS_DOMAINS:
+        # Workday mail comes from <tenant>@myworkday.com: the tenant is the company.
+        return local.capitalize() if not _NO_NAME.match(local) else None
+    return domain.capitalize()
+
+
+_COMPANY_SUFFIX = re.compile(
+    r"(?i)\b(inc|incorporated|ltd|limited|llc|llp|corp|corporation|co|company|canada|group|holdings|technologies)\b\.?"
+)
+
+
+def company_key(name: str | None) -> str:
+    """'Maple Software Inc.' / 'maple-software' -> 'maple software' (for comparing names)."""
+    key = _COMPANY_SUFFIX.sub(" ", (name or "").lower())
+    key = re.sub(r"[^a-z0-9]+", " ", key)
+    return " ".join(key.split())
+
+
+def same_company(a: str | None, b: str | None) -> bool:
+    """Same company even when one name is shorter: 'Maple' and 'Maple Software Inc.'."""
+    ka, kb = company_key(a), company_key(b)
+    if not ka or not kb:
+        return False
+    if ka == kb or ka.replace(" ", "") == kb.replace(" ", ""):
+        return True
+    short, long_ = sorted((ka, kb), key=len)
+    return long_.startswith(short + " ")
+
+
+_TITLE_PATTERNS = [
+    r"(?i)\bapplying (?:to|for) (?:the )?(?:position of )?(?P<t>.+?)(?: position| role| job)?(?: at | with | - |$)",
+    r"(?i)\bapplication (?:for|to) (?:the )?(?:position of )?(?P<t>.+?)(?: position| role| job)?(?: at | with | - |$)",
+    r"(?i)\binterview(?: invitation| request)?(?: for)?\s*[-:\u2013]\s*(?P<t>.+?)(?: at | with | - |$)",
+    r"(?i)^(?P<t>.+?)\s*[-:\u2013|]\s*(?:your )?application\b",
+]
+
+
+def title_from_subject(subject: str) -> str | None:
+    """'Thank you for applying to Junior Developer at Maple' -> 'Junior Developer'."""
+    for pattern in _TITLE_PATTERNS:
+        m = re.search(pattern, subject or "")
+        if m:
+            title = re.sub(r"(?i)[,\s]*\(?(?:req(?:uisition)?|job)?\s*(?:id)?\s*#?\s*[A-Z]{0,4}-?\d{3,}\)?\s*$", "", m.group("t"))
+            title = title.strip(" -:!.,'\"")
+            if 2 < len(title) <= 100 and not re.search(r"(?i)\b(your|our|we|thank)\b", title):
+                return title
+    return None
+
+
+def email_link(imap_host: str | None, message_id: str | None) -> str | None:
+    """A link that opens this email in the web mailbox (Gmail searches by Message-ID)."""
+    from urllib.parse import quote
+
+    if not message_id:
+        return None
+    mid = message_id.strip().strip("<>")
+    if "gmail" in (imap_host or "").lower() or "google" in (imap_host or "").lower():
+        return f"https://mail.google.com/mail/u/0/#search/rfc822msgid%3A{quote(mid, safe='')}"
     return None
 
 

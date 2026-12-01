@@ -7,7 +7,10 @@ Docs: http://127.0.0.1:8000/docs
 """
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import logging
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -20,14 +23,27 @@ from backend.api.dependent.other_routes import cred_router, graph_router, profil
 from backend.api.dependent.resume_routes import router as resume_router
 from backend.api.dependent.semantic_routes import router as semantic_router
 from backend.api.dependent.tracker_routes import router as tracker_router
+from backend.job_tracker.dependent.mailbox import auto_check_loop
 from configuration.settings import ROOT_DIR, settings
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # C7: the job tracker agent checks the allowed mailbox on a schedule (if set up in .env).
+    task = asyncio.create_task(auto_check_loop())
+    yield
+    task.cancel()
+    with contextlib.suppress(asyncio.CancelledError):
+        await task
+
 
 app = FastAPI(
     title="Irish API",
     version="0.1.0",
     description="AI-Powered Resume Tailoring and Job Application Agent",
+    lifespan=lifespan,
 )
 
 app.add_middleware(

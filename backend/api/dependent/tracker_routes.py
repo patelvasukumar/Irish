@@ -14,7 +14,7 @@ from backend.api.independent.schemas import (
     TrackerToggle,
 )
 from backend.job_tracker.dependent import tracker_service as svc
-from backend.job_tracker.dependent.mailbox import check_mailbox
+from backend.job_tracker.dependent.mailbox import check_mailbox, mailbox_state
 
 router = APIRouter(prefix="/tracker", tags=["Job Application Tracker"])
 
@@ -82,9 +82,9 @@ async def run_mailbox_check(days: int = Query(14, ge=1, le=90)):
         raise HTTPException(502, f"Mailbox error: {exc}") from exc
 
 
-@router.get("/state")
+@router.get("/state", summary="Tracker on/off, and when the mailbox was last checked")
 def state():
-    return svc.get_state()
+    return {**svc.get_state(), "mailbox": mailbox_state()}
 
 
 @router.put("/state", summary="Start or stop the tracker")
