@@ -402,18 +402,24 @@ export default function TailorScreen() {
   const saveFile = async () => {
     if (!result) return;
     if (dirty) await saveEdits();
-    const s = await run(
-      'save',
-      () => api.saveTailored(result.id, format, fileName.trim() || undefined),
-      `Saved to history as ${format.toUpperCase()}`,
-    );
-    if (s) setSavedPath(s.saved);
+    const s = await run('save', () => api.saveTailored(result.id, format, fileName.trim() || undefined));
+    if (s) {
+      setSavedPath(s.saved);
+      // A toast, not a banner: an inline message pushed the buttons below down (bug 13).
+      toast(`Saved in history/${s.saved}`, 'success');
+    }
   };
 
   const download = async () => {
-    if (!savedPath) return;
-    const name = savedPath.split('/').pop() ?? `resume.${format}`;
-    await run('download', () => platform.saveDownload(api.historyDownloadUrl(savedPath), name));
+    if (!result) return;
+    if (dirty) await saveEdits();
+    // Save in the format selected now, so Download never returns an older file
+    // (it used to hand back the last PDF even when DOCX or TXT was chosen).
+    const s = await run('save', () => api.saveTailored(result.id, format, fileName.trim() || undefined));
+    if (!s) return;
+    setSavedPath(s.saved);
+    const name = s.saved.split('/').pop() ?? `resume.${format}`;
+    await run('download', () => platform.saveDownload(api.historyDownloadUrl(s.saved), name));
   };
 
   /** Step 5: open the portal; the card shows "Waiting to submit" until marked submitted. */
@@ -695,7 +701,6 @@ export default function TailorScreen() {
                 <Button title="Download" variant="secondary" icon="share-outline" loading={busy === 'download'} onPress={download} />
               )}
             </Row>
-            {savedPath ? <Banner tone="success" message={`Saved in history/${savedPath}`} /> : null}
           </View>
         )}
       </Card>

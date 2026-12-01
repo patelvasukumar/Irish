@@ -80,18 +80,18 @@ def _write_pdf(path: Path, text: str) -> None:
         safe = stripped.encode("latin-1", "replace").decode("latin-1")
         if stripped.startswith("# "):
             pdf.set_font("Helvetica", "B", 16)
-            pdf.multi_cell(width, 9, safe[2:])
+            pdf.multi_cell(width, 9, safe[2:], new_x="LMARGIN", new_y="NEXT")
         elif stripped.startswith("## "):
             pdf.ln(2)
             pdf.set_font("Helvetica", "B", 12)
-            pdf.multi_cell(width, 7, safe[3:])
+            pdf.multi_cell(width, 7, safe[3:], new_x="LMARGIN", new_y="NEXT")
         elif stripped.startswith(("- ", "* ")):
             pdf.set_font("Helvetica", "", 10)
-            pdf.multi_cell(width, 5, "  - " + _inline(safe[2:])[0])
+            pdf.multi_cell(width, 5, "  - " + _inline(safe[2:])[0], new_x="LMARGIN", new_y="NEXT")
         elif stripped:
             plain, bold, italic = _inline(safe)
             pdf.set_font("Helvetica", ("B" if bold else "") + ("I" if italic else ""), 10)
-            pdf.multi_cell(width, 5, plain)
+            pdf.multi_cell(width, 5, plain, new_x="LMARGIN", new_y="NEXT")
         else:
             pdf.ln(3)
     pdf.output(str(path))

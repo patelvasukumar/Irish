@@ -37,7 +37,8 @@ def set_enabled(enabled: bool) -> dict:
 def add_job(data: dict) -> dict:
     row = {
         "title": data.get("title") or "Untitled role",
-        "company": data.get("company") or "Unknown company",
+        # No placeholder text: the tracker shows nothing for an unknown company.
+        "company": data.get("company") or None,
         "city": data.get("city"),
         "province": data.get("province"),
         "country": "Canada",
@@ -50,6 +51,21 @@ def add_job(data: dict) -> dict:
         "status_history": [{"status": data.get("status") or JobStatus.APPLIED.value, "at": _now(), "by": "user"}],
     }
     return get_store().insert(JOBS, row)
+
+
+def find_job_for_posting(posting_id: str | None, url: str | None, company: str | None, title: str | None) -> dict | None:
+    """The tracker job already made for the same posting, if any (prevents duplicate 'Applied' rows)."""
+    jobs = get_store().all(JOBS)
+    for job in jobs:
+        if posting_id and job.get("posting_id") == posting_id:
+            return job
+        if url and job.get("url") and job["url"] == url:
+            return job
+    if company and title:
+        for job in jobs:
+            if (job.get("company") or "").lower() == company.lower() and (job.get("title") or "").lower() == title.lower():
+                return job
+    return None
 
 
 def list_jobs(**filters) -> dict:
@@ -130,7 +146,7 @@ def ingest_email(subject: str, sender: str, snippet: str = "", received_at: str 
     job = _match_job(company, subject)
     created = False
     if job is None:
-        job = add_job({"title": subject[:120], "company": company or "Unknown company",
+        job = add_job({"title": subject[:120], "company": company,
                        "status": (result["status"] or JobStatus.APPLIED).value})
         created = True
 

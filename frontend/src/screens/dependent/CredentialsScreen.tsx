@@ -61,9 +61,13 @@ export default function CredentialsScreen() {
         tone="info"
         message="Irish never opens a site, signs in or applies unless you turn on permission for that site."
       />
-      {error && <Banner tone="danger" message={error} />}
+      {error && data && <Banner tone="danger" message={error} />}
       {loading && !data ? (
         <Loading />
+      ) : error && !data ? (
+        <EmptyState icon="cloud-offline-outline" title="Could not load your logins" message={error ?? undefined}>
+          <Button title="Try again" icon="refresh-outline" onPress={reload} />
+        </EmptyState>
       ) : !data?.length ? (
         <EmptyState icon="key-outline" title="No saved logins" message="Add the login for a company website to let Irish sign in for you.">
           <Button title="Add company credential" icon="add" onPress={() => setEditing('new')} />

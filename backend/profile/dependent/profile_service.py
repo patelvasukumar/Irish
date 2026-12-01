@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from backend.storage.dependent.store import get_store
+from backend.text_recognition.independent.skill_extractor import normalize_province
 from backend.text_generation.independent.prompts import profile_to_resume_text
 
 PROFILE_KEY = "profile"
@@ -12,6 +13,10 @@ def get_profile() -> dict:
 
 
 def save_profile(data: dict) -> dict:
+    data = dict(data)
+    if "province" in data:
+        # Store the full name ("Ontario", not "ON") so the tracker filters agree.
+        data["province"] = normalize_province(data.get("province"))
     return get_store().set_singleton(PROFILE_KEY, data)
 
 
