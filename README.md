@@ -29,7 +29,7 @@ Kavya Vasani -> kavyavasani
 
 | ID | Component | Where | Technology (first version) |
 |---|---|---|---|
-| C1 | Text recognition | `backend/text_recognition` | Skill dictionary + regex, PDF/DOCX/TXT readers, job link reader (httpx + BeautifulSoup) |
+| C1 | Text recognition | `backend/text_recognition` | Skill dictionary + regex, PDF/DOCX/TXT readers, job link reader (httpx + BeautifulSoup; Workday, Greenhouse, Lever, Ashby and SmartRecruiters links read from their public JSON feeds) |
 | C2 | Text generation | `backend/text_generation` | **Free LLMs**: Ollama (local, default), Groq or Gemini free tier; offline template fallback |
 | C3 | Image recognition | `backend/image_recognition` | Tesseract OCR (pytesseract + Pillow) |
 | C4 | Graph RAG | `backend/graph_rag` | Neo4j when configured, in-memory skill graph otherwise |
@@ -68,6 +68,14 @@ Other free options — set `LLM_PROVIDER` in `.env`:
 - `stub` — no AI, template only (used by the tests)
 
 If the chosen LLM is not reachable, the app falls back to the offline template so the demo never breaks (`LLM_FALLBACK_TO_STUB=true`). Changing the model is demo step 8: edit `configuration/settings.py` / `.env`.
+
+### Job posting links (C1)
+
+Workday, Greenhouse, Lever, Ashby and SmartRecruiters pages load the posting with JavaScript, so reading the page gives
+almost no text. For these links Irish reads the same posting from the site's public JSON feed (no login, no key), for
+example `https://{company}.wd3.myworkdayjobs.com/en-US/{site}/job/...`. Other links are read from the page (schema.org
+`JobPosting` data first, then the page text, then the page's description tag). If nothing can be read, paste the text
+or upload a screenshot (risk R2).
 
 ### Honesty check for the tailored resume (C2)
 

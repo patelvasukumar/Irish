@@ -1,6 +1,10 @@
 """
 Open a job posting link and read its text (flow step 2).
 
+Links on Workday, Greenhouse, Lever, Ashby and SmartRecruiters are read from
+the site's public JSON feed (see ats_links.py), because their pages load the
+posting with JavaScript. Other links are read from the page itself.
+
 Some job sites block bots or need a login (risk R2). In that case a clear
 error is returned so the user can paste the text or upload a screenshot.
 """
@@ -14,6 +18,7 @@ from urllib.parse import urlparse
 import httpx
 from bs4 import BeautifulSoup
 
+from backend.text_recognition.independent.ats_links import api_request, posting_from_json
 from backend.text_recognition.independent.skill_extractor import normalize_text
 
 _HEADERS = {
@@ -72,14 +77,51 @@ def _from_json_ld(soup: BeautifulSoup) -> str | None:
     return None
 
 
-def fetch_posting(url: str, timeout: float = 20.0) -> dict:
+def _from_ats(client: httpx.Client, url: str) -> dict | None:
+    """Workday, Greenhouse, Lever, Ashby, SmartRecruiters: read the site's public JSON feed."""
+    req = api_request(url)
+    if not req:
+        return None
+    try:
+        response = client.get(req.api_url, headers={"Accept": "application/json"})
+        if response.status_code >= 400:
+            return None
+        board = None
+        if req.board_url:
+            b = client.get(req.board_url, headers={"Accept": "application/json"})
+            board = b.json() if b.status_code < 400 else None
+        text = posting_from_json(req, response.json(), board)
+    except (httpx.HTTPError, ValueError):
+        return None  # fall back to reading the page
+    if not text or len(text.split()) < MIN_POSTING_WORDS:
+        return None
+    return {"url": url, "text": normalize_text(text), "source": req.site}
+
+
+def _meta_description(soup: BeautifulSoup) -> str:
+    for attrs in ({"property": "og:description"}, {"name": "description"}, {"name": "twitter:description"}):
+        tag = soup.find("meta", attrs=attrs)
+        if tag and tag.get("content"):
+            return tag["content"].strip()
+    return ""
+
+
+def fetch_posting(url: str, timeout: float = 20.0, client: httpx.Client | None = None) -> dict:
     """Return {'url', 'text', 'source'} for a job posting link."""
     _check_public_url(url)
+    own_client = client is None
+    client = client or httpx.Client(headers=_HEADERS, follow_redirects=True, timeout=timeout)
     try:
-        with httpx.Client(headers=_HEADERS, follow_redirects=True, timeout=timeout) as client:
+        ats = _from_ats(client, url)
+        if ats:
+            return ats
+        try:
             response = client.get(url)
-    except httpx.HTTPError as exc:
-        raise PostingFetchError(f"Could not open the link: {exc}") from exc
+        except httpx.HTTPError as exc:
+            raise PostingFetchError(f"Could not open the link: {exc}") from exc
+    finally:
+        if own_client:
+            client.close()
     if response.status_code in (401, 403):
         raise PostingFetchError(
             "The job site blocked the request or needs a login. Paste the text or upload a screenshot."
@@ -92,10 +134,16 @@ def fetch_posting(url: str, timeout: float = 20.0) -> dict:
     if structured:
         return {"url": str(response.url), "text": normalize_text(structured), "source": "json-ld"}
 
+    title = soup.title.get_text(strip=True) if soup.title else ""
+    meta = _meta_description(soup)
     for tag in soup(["script", "style", "noscript", "header", "footer", "nav", "svg", "form"]):
         tag.decompose()
     main = soup.find("main") or soup.find("article") or soup.body or soup
     text = normalize_text(main.get_text("\n"))
+    source = "html"
+    # A page that loads with JavaScript often still has a description in its <meta> tags.
+    if len(text.split()) < MIN_POSTING_WORDS and len(meta.split()) >= MIN_POSTING_WORDS:
+        text, source = normalize_text(meta), "meta"
     # Short pages (for example a simple notice) are still readable; only a near-empty
     # page (usually one that loads with JavaScript) is rejected.
     if len(text.split()) < MIN_POSTING_WORDS:
@@ -103,5 +151,4 @@ def fetch_posting(url: str, timeout: float = 20.0) -> dict:
             "Could not read enough text from this page (it may load with JavaScript). "
             "Paste the text or upload a screenshot."
         )
-    title = soup.title.get_text(strip=True) if soup.title else ""
-    return {"url": str(response.url), "text": f"{title}\n\n{text}" if title else text, "source": "html"}
+    return {"url": str(response.url), "text": f"{title}\n\n{text}" if title else text, "source": source}

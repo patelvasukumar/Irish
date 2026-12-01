@@ -1,0 +1,122 @@
+"""C1 - reading job posting links from Workday, Greenhouse, Lever, Ashby and SmartRecruiters."""
+import json
+
+import httpx
+import pytest
+
+from backend.text_recognition.dependent import posting_reader
+from backend.text_recognition.independent.ats_links import api_request, posting_from_json
+from backend.text_recognition.independent.skill_extractor import analyse_document
+
+DESC = ("<p>Build web apps with <b>React</b>, TypeScript and Python. Work with PostgreSQL, Docker and Git "
+        "in an Agile team. You will write unit tests and REST APIs.</p>")
+
+
+# ---- link -> JSON feed (pure) -------------------------------------------------
+def test_workday_link_becomes_the_cxs_feed():
+    r = api_request("https://maple.wd3.myworkdayjobs.com/en-US/MapleCareers/job/Ottawa-ON/Junior-Developer_JR-1042")
+    assert r.site == "workday" and r.company_hint == "Maple"
+    assert r.api_url == "https://maple.wd3.myworkdayjobs.com/wday/cxs/maple/MapleCareers/job/Ottawa-ON/Junior-Developer_JR-1042"
+    # no locale segment
+    r = api_request("https://maple.wd3.myworkdayjobs.com/MapleCareers/job/Ottawa-ON/Dev_JR1")
+    assert r.api_url.endswith("/wday/cxs/maple/MapleCareers/job/Ottawa-ON/Dev_JR1")
+    assert api_request("https://maple.wd3.myworkdayjobs.com/en-US/MapleCareers") is None  # list page, not a job
+
+
+def test_other_ats_links():
+    g = api_request("https://job-boards.greenhouse.io/maple-software/jobs/4012345")
+    assert g.api_url == "https://boards-api.greenhouse.io/v1/boards/maple-software/jobs/4012345"
+    assert g.company_hint == "Maple Software"
+    lv = api_request("https://jobs.lever.co/maple/0f3a2b1c-1111-2222-3333-444455556666")
+    assert lv.api_url == "https://api.lever.co/v0/postings/maple/0f3a2b1c-1111-2222-3333-444455556666"
+    assert api_request("https://jobs.eu.lever.co/maple/abc").api_url.startswith("https://api.eu.lever.co/")
+    a = api_request("https://jobs.ashbyhq.com/maple/7458d4e9-da2e")
+    assert a.api_url == "https://api.ashbyhq.com/posting-api/job-board/maple" and a.job_id == "7458d4e9-da2e"
+    s = api_request("https://jobs.smartrecruiters.com/MapleSoftware/744000012345-junior-developer")
+    assert s.api_url == "https://api.smartrecruiters.com/v1/companies/MapleSoftware/postings/744000012345"
+    assert api_request("https://www.indeed.com/viewjob?jk=1") is None
+
+
+# ---- JSON -> posting text (pure) ----------------------------------------------
+def test_feeds_become_posting_text_the_skill_finder_reads():
+    wd = api_request("https://maple.wd3.myworkdayjobs.com/en-US/MapleCareers/job/Ottawa-ON/Junior-Developer_JR-1042")
+    text = posting_from_json(wd, {"jobPostingInfo": {"title": "Junior Developer", "location": "Ottawa, ON",
+                                                     "jobDescription": DESC},
+                                  "hiringOrganization": {"name": "Maple Software Inc."}})
+    doc = analyse_document(text, "posting")
+    assert doc["title"] == "Junior Developer" and doc["company"] == "Maple Software Inc."
+    assert doc["location"] == {"city": "Ottawa", "province": "Ontario"}
+    assert {"React", "TypeScript", "Python", "PostgreSQL", "Docker"} <= set(doc["skills"])
+
+    gh = api_request("https://boards.greenhouse.io/maple/jobs/1")
+    escaped = DESC.replace("<", "&lt;").replace(">", "&gt;")  # Greenhouse escapes the HTML
+    text = posting_from_json(gh, {"title": "Backend Developer", "location": {"name": "Toronto, ON"},
+                                  "content": escaped}, board={"name": "Maple Software"})
+    assert "Company: Maple Software" in text and "<p>" not in text and "React" in text
+
+    lv = api_request("https://jobs.lever.co/maple/abc")
+    text = posting_from_json(lv, {"text": "QA Analyst", "categories": {"location": "Vancouver, BC"},
+                                  "descriptionPlain": "Test our apps.",
+                                  "lists": [{"text": "Requirements", "content": "<li>SQL</li><li>Agile</li>"}]})
+    assert "Requirements\nSQL" in text and "Location: Vancouver, BC" in text
+
+    ash = api_request("https://jobs.ashbyhq.com/maple/job-2")
+    feed = {"jobs": [{"id": "job-1", "title": "Other"},
+                     {"id": "job-2", "title": "Data Analyst", "descriptionPlain": "SQL and Excel.",
+                      "address": {"postalAddress": {"addressLocality": "Montreal", "addressRegion": "QC"}}}]}
+    assert "Job Title: Data Analyst" in posting_from_json(ash, feed)
+    assert posting_from_json(ash, {"jobs": []}) is None
+
+    sr = api_request("https://jobs.smartrecruiters.com/Maple/123-dev")
+    text = posting_from_json(sr, {"name": "Developer", "company": {"name": "Maple"},
+                                  "location": {"city": "Halifax", "region": "NS"},
+                                  "jobAd": {"sections": {"jobDescription": {"title": "The role", "text": DESC}}}})
+    assert "Location: Halifax, NS" in text and "Python" in text
+
+
+# ---- posting_reader with a fake network ---------------------------------------
+@pytest.fixture
+def no_dns(monkeypatch):
+    monkeypatch.setattr(posting_reader, "_check_public_url", lambda url: None)
+
+
+def _client(routes: dict):
+    def handler(request: httpx.Request):
+        body = routes.get(str(request.url))
+        if body is None:
+            return httpx.Response(404)
+        if isinstance(body, str):
+            return httpx.Response(200, text=body, headers={"content-type": "text/html"})
+        return httpx.Response(200, json=body)
+    return httpx.Client(transport=httpx.MockTransport(handler), follow_redirects=True)
+
+
+def test_workday_link_is_read_from_its_feed(no_dns):
+    link = "https://maple.wd3.myworkdayjobs.com/en-US/MapleCareers/job/Ottawa-ON/Junior-Developer_JR-1042"
+    feed = "https://maple.wd3.myworkdayjobs.com/wday/cxs/maple/MapleCareers/job/Ottawa-ON/Junior-Developer_JR-1042"
+    client = _client({feed: {"jobPostingInfo": {"title": "Junior Developer", "location": "Ottawa, ON",
+                                                "jobDescription": DESC}},
+                      link: "<html><body><div id=root></div></body></html>"})
+    out = posting_reader.fetch_posting(link, client=client)
+    assert out["source"] == "workday" and out["url"] == link and "Junior Developer" in out["text"]
+
+
+def test_feed_failure_falls_back_to_the_page(no_dns):
+    link = "https://boards.greenhouse.io/maple/jobs/77"
+    page = "<html><head><title>Dev</title></head><body><main>" + ("Python developer role. " * 5) + "</main></body></html>"
+    out = posting_reader.fetch_posting(link, client=_client({link: page}))  # the feed answers 404
+    assert out["source"] == "html" and "Python developer" in out["text"]
+
+
+def test_javascript_page_uses_the_meta_description(no_dns):
+    link = "https://careers.example.ca/job/9"
+    page = ('<html><head><title>Dev</title><meta property="og:description" content="We need a Python developer '
+            'who knows React, SQL and Docker to build our web apps in Ottawa."></head><body><div id=app></div></body></html>')
+    out = posting_reader.fetch_posting(link, client=_client({link: page}))
+    assert out["source"] == "meta" and "React" in out["text"]
+
+
+def test_empty_page_still_gives_a_clear_error(no_dns):
+    link = "https://careers.example.ca/job/10"
+    with pytest.raises(posting_reader.PostingFetchError, match="Paste the text"):
+        posting_reader.fetch_posting(link, client=_client({link: "<html><body><div id=app></div></body></html>"}))
