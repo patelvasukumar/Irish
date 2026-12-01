@@ -47,3 +47,9 @@ Posting with "Requirements: Python, SQL" and "Nice to have: React, TypeScript": 
 **Status:** verified fixed. **Fixed by:** Harpreet (eb227d5, 340b0ad). **Tested by:** Kavya, 1 Dec 2026.
 
 "Kafka, Spark, Airflow and pytest" gives pytest, Kafka, Apache Spark and Airflow.
+
+### Bug 7: A GitHub link no longer counts as the skill Git
+
+**Status:** verified fixed. **Fixed by:** Harpreet (eb227d5). **Tested by:** Kavya, 1 Dec 2026.
+
+`github.com/alex` gives no skills. "Git" is matched only when Git, GitLab or Bitbucket is written.
