@@ -77,3 +77,9 @@ Submitted a posting with no company through the current flow: the job is saved w
 **Status:** verified fixed. **Fixed by:** Harpreet (f8c1062). **Tested by:** Kavya, 1 Dec 2026.
 
 Typing `ON` in Profile is saved as `Ontario`, so the filters show one value.
+
+### Bug 13: No layout jump after Save on the Tailor tab
+
+**Status:** verified fixed. **Fixed by:** Harpreet (e4e2d61). **Tested by:** Kavya, 1 Dec 2026.
+
+"Saved in history/..." is now a toast, not an inline banner, so the buttons below no longer move.
