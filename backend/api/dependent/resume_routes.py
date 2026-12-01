@@ -25,6 +25,7 @@ from backend.applications.independent.application_rules import (
     login_mismatch_message,
     portal_target,
 )
+from backend.graph_rag.dependent import graph_service
 from backend.image_recognition.independent.ocr import SUPPORTED_IMAGES, OCRUnavailable, image_to_text
 from backend.job_tracker.dependent.tracker_service import add_job, find_job_for_posting
 from backend.profile.dependent.profile_service import profile_resume_text
@@ -76,6 +77,7 @@ def _save_posting(text: str, source: str, url: str | None = None, extra: dict | 
         **(extra or {}),
     })
     semantic.index_row(semantic.POSTING, row)
+    graph_service.learn_posting(row)  # C4 learns which skills this job asks for
     return row
 
 
@@ -177,6 +179,7 @@ def remove_posting(posting_id: str):
     if not get_store().delete(POSTINGS, posting_id):
         raise HTTPException(404, "job posting not found")
     semantic.remove_row(semantic.POSTING, posting_id)
+    graph_service.forget_posting(posting_id)
     return {"deleted": posting_id}
 
 

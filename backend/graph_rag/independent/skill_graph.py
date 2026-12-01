@@ -1,18 +1,28 @@
 """
 C4 - Skill graph (in-memory version).
 
-Same data model as the Neo4j graph that will be set up later:
+Same data model as the Neo4j graph (graph_service.py):
 
-    (:Skill)-[:RELATED_TO {reason}]->(:Skill)
-    (:JobTitle)-[:REQUIRES]->(:Skill)
+    (:Skill)-[:RELATED_TO {reason}]->(:Skill)       seed data below
+    (:JobTitle)-[:REQUIRES]->(:Skill)               seed data below
+    (:Posting {id, title})-[:NEEDS]->(:Skill)       learned from every job posting the user adds
 
-Until Neo4j is ready, this in-memory graph answers the same questions, so the
-rest of the app works today. database/neo4j_seed.cypher is generated from
-the same SEED data, so both stay in sync.
+The graph learns from the user's own postings: two skills that many postings
+ask for together become related ("asked together in 3 job postings"), and a
+job title that is not in the seed data gets the skills its postings ask for.
+
+When Neo4j is not set up, this in-memory graph answers the same questions, so
+the rest of the app works. database/neo4j_seed.cypher is generated from the
+same SEED data, so both stay in sync.
 """
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import Counter, defaultdict
+
+# Two skills count as related when at least this many job postings ask for both.
+MIN_TOGETHER = 2
+# A job title not in the seed data is learned after this many postings with that title.
+MIN_TITLE_POSTINGS = 2
 
 # (skill_a, skill_b, reason) - undirected relations
 SKILL_RELATIONS: list[tuple[str, str, str]] = [
@@ -128,9 +138,49 @@ class SkillGraph:
             self._adj[a.lower()][b] = reason
             self._adj[b.lower()][a] = reason
         self._titles = {t.lower(): (t, skills) for t, skills in JOB_TITLES.items()}
+        self._postings: dict[str, tuple[str | None, list[str]]] = {}
 
     def neighbours(self, skill: str) -> dict[str, str]:
         return dict(self._adj.get(skill.lower(), {}))
+
+    # ---- learning from job postings -------------------------------------------
+    def learn_posting(self, posting_id: str, title: str | None, skills: list[str]) -> None:
+        """Add (or replace) one job posting and the skills it asks for."""
+        self._postings[posting_id] = (title, list(dict.fromkeys(skills)))
+
+    def learn_many(self, rows: list[dict]) -> None:
+        """rows: [{'id', 'title', 'skills'}] - used to load the saved postings at start-up."""
+        for row in rows:
+            SkillGraph.learn_posting(self, row["id"], row.get("title"), row.get("skills") or [])
+
+    def forget_posting(self, posting_id: str) -> None:
+        self._postings.pop(posting_id, None)
+
+    def asked_together(self, skill: str) -> dict[str, int]:
+        """Other skills and in how many job postings they were asked for with this one."""
+        key = skill.lower()
+        counts: Counter[str] = Counter()
+        for _title, skills in self._postings.values():
+            if any(s.lower() == key for s in skills):
+                counts.update(s for s in skills if s.lower() != key)
+        return dict(counts)
+
+    def _learned_title(self, title: str) -> dict | None:
+        key = " ".join((title or "").lower().split())
+        if not key:
+            return None
+        same = [skills for t, skills in self._postings.values() if " ".join((t or "").lower().split()) == key]
+        if len(same) < MIN_TITLE_POSTINGS:
+            return None
+        counts = Counter(s for skills in same for s in skills)
+        return {"title": title.strip(), "skills": [s for s, _ in counts.most_common(12)], "learned_from": len(same)}
+
+    def stats(self) -> dict:
+        skills = set(self._adj) | {s.lower() for _t, sk in self._postings.values() for s in sk}
+        return {
+            "backend": self.backend_name, "skills": len(skills), "relations": len(SKILL_RELATIONS),
+            "job_titles": len(JOB_TITLES), "postings_learned": len(self._postings),
+        }
 
     def related_skills_for_gap(
         self, candidate_skills: list[str], missing_skills: list[str]
@@ -139,11 +189,19 @@ class SkillGraph:
         have = {s.lower(): s for s in candidate_skills}
         out = []
         for missing in missing_skills:
+            found = set()
             for neighbour, reason in self.neighbours(missing).items():
                 if neighbour.lower() in have:
+                    found.add(neighbour.lower())
                     out.append(
                         {"missing": missing, "related_skill_you_have": have[neighbour.lower()], "relation": reason}
                     )
+            # Learned from the user's job postings: skills that are asked for together.
+            together = sorted(self.asked_together(missing).items(), key=lambda kv: (-kv[1], kv[0]))
+            for neighbour, count in together:
+                if count >= MIN_TOGETHER and neighbour.lower() in have and neighbour.lower() not in found:
+                    out.append({"missing": missing, "related_skill_you_have": have[neighbour.lower()],
+                                "relation": f"asked together in {count} job postings", "learned": True})
         return out
 
     def skills_for_title(self, title: str) -> dict:
@@ -164,7 +222,8 @@ class SkillGraph:
                 best, best_score = (name, skills), score
         if best and best_score >= 2:
             return {"title": best[0], "skills": best[1]}
-        return {"title": None, "skills": []}
+        # 3) A title that is not in the seed data, learned from the user's job postings.
+        return self._learned_title(title) or {"title": None, "skills": []}
 
     def subgraph(self, skills: list[str], depth: int = 1) -> dict:
         """Nodes + edges around a set of skills (used by the UI to draw the graph)."""
@@ -187,7 +246,8 @@ class SkillGraph:
 def to_cypher() -> str:
     """Cypher script that loads the same seed data into Neo4j."""
     lines = ["// Generated by backend/graph_rag/independent/skill_graph.py", "CREATE CONSTRAINT skill_name IF NOT EXISTS FOR (s:Skill) REQUIRE s.name IS UNIQUE;",
-             "CREATE CONSTRAINT title_name IF NOT EXISTS FOR (t:JobTitle) REQUIRE t.name IS UNIQUE;"]
+             "CREATE CONSTRAINT title_name IF NOT EXISTS FOR (t:JobTitle) REQUIRE t.name IS UNIQUE;",
+             "CREATE CONSTRAINT posting_id IF NOT EXISTS FOR (p:Posting) REQUIRE p.id IS UNIQUE;"]
     esc = lambda s: s.replace("\\", "\\\\").replace("'", "\\'")  # noqa: E731
     for a, b, reason in SKILL_RELATIONS:
         lines.append(
@@ -200,3 +260,8 @@ def to_cypher() -> str:
                 f"MERGE (t:JobTitle {{name:'{esc(title)}'}}) MERGE (s:Skill {{name:'{esc(s)}'}}) MERGE (t)-[:REQUIRES]->(s);"
             )
     return "\n".join(lines) + "\n"
+
+
+def cypher_statements() -> list[str]:
+    """The seed script as separate statements (the Neo4j driver runs one at a time)."""
+    return [line.rstrip(";") for line in to_cypher().splitlines() if line and not line.startswith("//")]

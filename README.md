@@ -23,7 +23,7 @@ Kavya Vasani -> kavyavasani
 | Follow-up reminders (C7 + C2) | ✅ First version — reminder after 7 days with no reply, AI follow-up email |
 | Cover letter generator (C2) | ✅ First version — written per job, honesty checks, saved with the application |
 | Semantic match (embeddings + pgvector) | ✅ First version — overall fit, best resume, duplicate postings, similar past jobs |
-| Database: Neo4j | ⏳ Later — an in-memory skill graph is used until then |
+| Graph RAG: Neo4j (C4) | ✅ Ready — used when `NEO4J_URI` is set (`python -m scripts.setup_neo4j`), in-memory skill graph otherwise; learns from saved job postings |
 
 ## Components
 
@@ -32,7 +32,7 @@ Kavya Vasani -> kavyavasani
 | C1 | Text recognition | `backend/text_recognition` | Skill dictionary + regex, PDF/DOCX/TXT readers, job link reader (httpx + BeautifulSoup; Workday, Greenhouse, Lever, Ashby and SmartRecruiters links read from their public JSON feeds) |
 | C2 | Text generation | `backend/text_generation` | **Free LLMs**: Ollama (local, default), Groq or Gemini free tier; offline template fallback |
 | C3 | Image recognition | `backend/image_recognition` | Tesseract OCR (pytesseract + Pillow) |
-| C4 | Graph RAG | `backend/graph_rag` | Neo4j when configured, in-memory skill graph otherwise |
+| C4 | Graph RAG | `backend/graph_rag` | Neo4j when configured, in-memory skill graph otherwise; learns skills asked together from saved postings |
 | C5 | Data store | `backend/storage` | PostgreSQL (`DATABASE_URL`), local JSON file fallback |
 | — | Semantic match | `backend/semantic_match` | fastembed `bge-small-en-v1.5` (free, offline) + pgvector, in-app search fallback |
 | C7 | Job tracker agent | `backend/job_tracker` | Rule-based email classifier, read-only IMAP mailbox checked on a schedule |
@@ -109,6 +109,26 @@ is opened read-only, so nothing is marked as read, moved or deleted.
   still open. A job that is not in the tracker yet is added with the title from the subject.
 - Only the subject, sender, time and a link that opens the email (Gmail) are saved, never the email body (risk R9).
 - `GET /tracker/state` shows when the mailbox was last checked and what was found.
+
+### Skill graph setup (C4, Neo4j)
+
+Optional — without it the same graph runs in memory.
+
+1. Install **Neo4j Desktop** (https://neo4j.com/download/), create a local database (Neo4j 5) and start it.
+2. In `.env` set `NEO4J_URI=neo4j://localhost:7687`, `NEO4J_USER=neo4j` and `NEO4J_PASSWORD=...`
+3. `pip install -r requirements.txt` (installs the `neo4j` driver), then load the graph:
+   `python -m scripts.setup_neo4j`
+4. Restart the backend. `GET /api/health` shows `"graph": "neo4j"`; `GET /api/graph/stats` shows its size.
+
+The graph holds `(:Skill)-[:RELATED_TO]->(:Skill)` and `(:JobTitle)-[:REQUIRES]->(:Skill)` from the seed data, and every
+job posting you add as `(:Posting)-[:NEEDS]->(:Skill)`. From the postings it learns:
+
+- **Skills asked together** — when 2 or more postings ask for both a skill you are missing and one you have, the match
+  shows it as a related skill ("asked together in 3 job postings"), and the resume writer may highlight it.
+- **New job titles** — a title that is not in the seed data gets the skills its postings ask for most.
+
+If Neo4j stops answering while the app runs, each question falls back to the in-memory graph, so matching and
+tailoring keep working. An empty Neo4j database is loaded with the seed data automatically on first connect.
 
 ### Follow-up reminders (C7 + C2)
 

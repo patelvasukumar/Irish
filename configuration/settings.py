@@ -60,7 +60,7 @@ class Settings:
     # Full path to tesseract.exe on Windows if it is not on PATH.
     tesseract_cmd: str = _env("TESSERACT_CMD")
 
-    # ---- C4 Graph RAG (Neo4j) - set up later -------------------------------
+    # ---- C4 Graph RAG (Neo4j) - empty = in-memory skill graph ---------------
     neo4j_uri: str = _env("NEO4J_URI")
     neo4j_user: str = _env("NEO4J_USER", "neo4j")
     neo4j_password: str = _env("NEO4J_PASSWORD")

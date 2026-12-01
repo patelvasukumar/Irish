@@ -86,6 +86,11 @@ def title(title: str):
     return get_graph().skills_for_title(title)
 
 
+@graph_router.get("/stats", summary="Size of the skill graph and how many job postings it learned from")
+def graph_stats():
+    return get_graph().stats()
+
+
 @graph_router.get("/skills", summary="All skills the recognizer knows")
 def known_skills():
     return sorted(SKILL_ALIASES)

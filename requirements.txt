@@ -19,9 +19,11 @@ psycopg[binary,pool]>=3.2
 # Semantic match - free local embedding model (ONNX, no GPU)
 fastembed>=0.4
 
+# C4 Graph RAG - Neo4j driver (used when NEO4J_URI is set)
+neo4j>=5.20
+
 # Tests
 pytest>=8.0
 
 # Optional - installed when we set up the databases / cloud
-# neo4j>=5.20
 # google-cloud-storage>=2.18
