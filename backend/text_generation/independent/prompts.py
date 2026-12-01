@@ -146,3 +146,34 @@ def template_tailor(
         if sections.get(key):
             parts += ["", f"## {title}", _bulletize(sections[key])]
     return "\n".join(parts)
+
+
+def resume_honesty_check(tailored: str, original_resume: str, posting_title: str | None = None) -> dict:
+    """
+    Things in the tailored resume that are not in the original resume, so the
+    user can check them before sending (small models sometimes ignore rule 1):
+      * check_skills  - skills the original resume does not list anywhere
+      * check_numbers - numbers / percentages that are not in the original resume
+    A number in the job title (for example "Developer 2") is allowed, because the
+    summary may name the role.
+    """
+    from backend.text_generation.independent.cover_letter_prompts import unsupported_numbers
+    from backend.text_recognition.independent.skill_extractor import extract_skills
+
+    have = set(extract_skills(original_resume))
+    skills = [s for s in extract_skills(tailored) if s not in have]
+    numbers = unsupported_numbers(tailored, original_resume, posting_title or "")
+    return {"check_skills": skills, "check_numbers": numbers}
+
+
+def recheck_after_edit(check: dict, edited: str) -> dict:
+    """Keep only the flags that are still in the text after the user's edits."""
+    from backend.text_generation.independent.cover_letter_prompts import number_keys
+    from backend.text_recognition.independent.skill_extractor import extract_skills
+
+    skills_now = set(extract_skills(edited))
+    numbers_now = number_keys(edited)
+    return {
+        "check_skills": [s for s in check.get("check_skills") or [] if s in skills_now],
+        "check_numbers": [n for n in check.get("check_numbers") or [] if n in numbers_now],
+    }

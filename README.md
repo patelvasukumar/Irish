@@ -69,6 +69,13 @@ Other free options — set `LLM_PROVIDER` in `.env`:
 
 If the chosen LLM is not reachable, the app falls back to the offline template so the demo never breaks (`LLM_FALLBACK_TO_STUB=true`). Changing the model is demo step 8: edit `configuration/settings.py` / `.env`.
 
+### Honesty check for the tailored resume (C2)
+
+Small free models sometimes add skills or results that are not true. After writing, the tailored resume is compared
+with the **original** resume: any skill the original does not list and any number or percentage that is not in it is
+shown on the Tailor screen as **"Check before sending"**. After you fix those lines and press **Save changes**, the
+warning goes away. `POST /tailor` returns the lists as `check_skills` and `check_numbers`.
+
 ### Database setup (C5, PostgreSQL)
 
 Optional — without it the app keeps data in `data/irish_store.json`.

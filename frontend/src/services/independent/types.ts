@@ -108,6 +108,10 @@ export interface TailorResult {
   analysis: MatchResult;
   llm: { provider: string; model: string };
   warning: string | null;
+  /** Skills in the tailored resume that the original resume does not list. */
+  check_skills: string[];
+  /** Numbers / percentages in the tailored resume that are not in the original resume. */
+  check_numbers: string[];
 }
 
 export interface Tailored {
@@ -120,6 +124,8 @@ export interface Tailored {
   saved_path?: string;
   posting_id?: string;
   resume_id?: string | null;
+  check_skills?: string[];
+  check_numbers?: string[];
   created_at: string;
 }
 

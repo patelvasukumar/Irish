@@ -31,6 +31,7 @@ from backend.profile.dependent.profile_service import profile_resume_text
 from backend.semantic_match.dependent import semantic_service as semantic
 from backend.storage.dependent.store import CREDENTIALS, POSTINGS, RESUMES, TAILORED, get_store
 from backend.text_generation.dependent.resume_writer import analyse_match, tailor_resume
+from backend.text_generation.independent.prompts import recheck_after_edit
 from backend.text_recognition.dependent.posting_reader import PostingFetchError, fetch_posting
 from backend.text_recognition.independent.file_reader import read_file
 from backend.text_recognition.independent.skill_extractor import analyse_document, clip_text
@@ -206,6 +207,7 @@ async def tailor(body: TailorRequest):
         "company": posting.get("company"), "title": posting.get("title"),
         "text": result["tailored_resume"], "llm": result["llm"],
         "score": result["analysis"]["score"],
+        "check_skills": result["check_skills"], "check_numbers": result["check_numbers"],
     })
     return {**result, "id": row["id"]}
 
@@ -222,8 +224,11 @@ def get_tailored(tailored_id: str):
 
 @router.put("/tailored/{tailored_id}", summary="Save the user's edits to a tailored resume")
 def edit_tailored(tailored_id: str, body: TailoredEdit):
-    _get_or_404(TAILORED, tailored_id)
-    return get_store().update(TAILORED, tailored_id, {"text": body.text, "edited": True})
+    tailored = _get_or_404(TAILORED, tailored_id)
+    # Re-check after the user's edits, so a fixed line stops being flagged.
+    return get_store().update(TAILORED, tailored_id, {
+        "text": body.text, "edited": True, **recheck_after_edit(tailored, body.text),
+    })
 
 
 @router.post("/tailored/{tailored_id}/save", summary="Save as DOCX, PDF or TXT into history/<company>/")

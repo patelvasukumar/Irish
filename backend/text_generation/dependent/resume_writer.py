@@ -12,6 +12,7 @@ from backend.text_generation.independent.llm_providers import LLMError, StubProv
 from backend.text_generation.independent.prompts import (
     RESUME_SYSTEM,
     build_resume_prompt,
+    resume_honesty_check,
     template_tailor,
 )
 from backend.text_recognition.independent.skill_extractor import (
@@ -92,4 +93,6 @@ def tailor_resume(
         )
         used = {"provider": "stub", "model": "template"}
 
-    return {"tailored_resume": text, "analysis": analysis, "llm": used, "warning": warning}
+    # Tell the user about anything that is not in the original resume.
+    checks = resume_honesty_check(text, resume_text, analysis["posting"].get("title"))
+    return {"tailored_resume": text, "analysis": analysis, "llm": used, "warning": warning, **checks}

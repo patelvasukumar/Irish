@@ -59,7 +59,7 @@ import { SelectedResumePanel } from './SelectedResumePanel';
 
 type Tab = 'resume' | 'progress';
 type PostingMode = 'link' | 'text' | 'image';
-type Draft = Pick<TailorResult, 'id' | 'tailored_resume' | 'llm' | 'warning'>;
+type Draft = Pick<TailorResult, 'id' | 'tailored_resume' | 'llm' | 'warning' | 'check_skills' | 'check_numbers'>;
 /** The application on screen. `id` stays null until its first step is saved. */
 type Slot = { id: string | null };
 
@@ -81,6 +81,11 @@ function choiceFrom(d: ApplicationDetail): ResumeChoice | null {
   if (d.resume_source === 'profile') return { kind: 'profile' };
   if (d.resume && d.resume_source) return { kind: 'resume', resume: d.resume, source: d.resume_source };
   return null;
+}
+
+function listText(items: string[]): string {
+  if (items.length <= 1) return items.join('');
+  return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
 }
 
 export default function TailorScreen() {
@@ -143,6 +148,14 @@ export default function TailorScreen() {
   const extras = semantic && semantic.postingId === postingId ? semantic : null;
 
   const dirty = !!result && draft !== result.tailored_resume;
+  const honestyChecks = [
+    result?.check_skills?.length
+      ? `It lists ${listText(result.check_skills)}, which ${result.check_skills.length > 1 ? 'are' : 'is'} not on your original resume.`
+      : '',
+    result?.check_numbers?.length
+      ? `It uses ${listText(result.check_numbers)}, which ${result.check_numbers.length > 1 ? 'are' : 'is'} not in your original resume.`
+      : '',
+  ].filter(Boolean);
 
   const slot = useRef<Slot>({ id: null });
   /** Latest resume + posting, for handlers that finish after an await. */
@@ -281,7 +294,14 @@ export default function TailorScreen() {
         setPosting(d.posting);
         if (d.posting) setFileName(safeFileName(d.posting.title ?? 'resume') + '_tailored');
         if (d.tailored) {
-          setResult({ id: d.tailored.id, tailored_resume: d.tailored.text, llm: d.tailored.llm, warning: null });
+          setResult({
+            id: d.tailored.id,
+            tailored_resume: d.tailored.text,
+            llm: d.tailored.llm,
+            warning: null,
+            check_skills: d.tailored.check_skills ?? [],
+            check_numbers: d.tailored.check_numbers ?? [],
+          });
           setDraft(d.tailored.text);
           setPreview(true);
           setSavedPath(d.tailored.saved_path ?? null);
@@ -396,7 +416,13 @@ export default function TailorScreen() {
   const saveEdits = async () => {
     if (!result) return;
     const t = await run('edit', () => api.editTailored(result.id, draft), 'Changes saved');
-    if (t) setResult({ ...result, tailored_resume: t.text });
+    if (t)
+      setResult({
+        ...result,
+        tailored_resume: t.text,
+        check_skills: t.check_skills ?? [],
+        check_numbers: t.check_numbers ?? [],
+      });
   };
 
   const saveFile = async () => {
@@ -660,6 +686,13 @@ export default function TailorScreen() {
         {result && (
           <View style={{ gap: spacing.md }}>
             {result.warning ? <Banner tone="warning" title="Used the offline writer" message={result.warning} /> : null}
+            {honestyChecks.length > 0 ? (
+              <Banner
+                tone="warning"
+                title="Check before sending"
+                message={`${honestyChecks.join(' ')} The AI may have made this up. Edit those lines so the resume stays honest, then save the changes.`}
+              />
+            ) : null}
             <SectionTitle
               right={
                 <View style={styles.viewToggle}>
