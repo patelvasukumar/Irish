@@ -71,3 +71,9 @@ Posting with "Requirements: Python, SQL" and "Nice to have: React, TypeScript": 
 **Status:** verified fixed. **Fixed by:** Harpreet (31e6cd1). **Tested by:** Kavya, 1 Dec 2026.
 
 Submitted a posting with no company through the current flow: the job is saved with company empty, and the Tracker company filter lists only real companies.
+
+### Bug 12: Province is stored as the full name
+
+**Status:** verified fixed. **Fixed by:** Harpreet (f8c1062). **Tested by:** Kavya, 1 Dec 2026.
+
+Typing `ON` in Profile is saved as `Ontario`, so the filters show one value.
