@@ -29,3 +29,9 @@ Harpreet fixed these in `POST /api/apply`, and his tests for that route pass. Bu
 **Status:** verified fixed. **Fixed by:** Harpreet (15055e1). **Tested by:** Kavya, 1 Dec 2026.
 
 Logins, History and Tracker now show "Could not load ..." with a **Try again** button when loading fails and there is no data. They no longer show "No saved logins" or "No saved resumes". Checked in `CredentialsScreen.tsx`, `HistoryScreen.tsx` and `TrackerScreen.tsx`.
+
+### Bug 4: Title is cut at a whole word
+
+**Status:** verified fixed. **Fixed by:** Harpreet (eb227d5, 60f84b5). **Tested by:** Kavya, 1 Dec 2026.
+
+A first line of 130 characters now becomes a title ending in "...cloud platforms to", cut at a whole word with no half words. History file names use the same clipping (60 characters).
