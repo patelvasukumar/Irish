@@ -66,6 +66,14 @@ CREATE TABLE IF NOT EXISTS applications (
     data        JSONB NOT NULL
 );
 
+-- Answers the apply agent may reuse on the next application ("Saved answers").
+CREATE TABLE IF NOT EXISTS apply_answers (
+    id          TEXT PRIMARY KEY,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    data        JSONB NOT NULL
+);
+
 -- Single records such as the user profile and tracker state.
 CREATE TABLE IF NOT EXISTS singletons (
     id          TEXT PRIMARY KEY,

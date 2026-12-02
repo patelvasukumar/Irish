@@ -1,0 +1,54 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Junior Developer - Apply</title>
+<style>
+  #city-options { display: none; border: 1px solid #999; }
+  #city-options.open { display: block; }
+</style></head>
+<body>
+  <h1>Junior Developer</h1>
+  <form id="application_form">
+    <h3>Apply for this Job</h3>
+    <div class="field"><label for="first_name">First Name *</label><input id="first_name" name="first_name" type="text" aria-required="true"></div>
+    <div class="field"><label for="last_name">Last Name *</label><input id="last_name" name="last_name" type="text" aria-required="true"></div>
+    <div class="field"><label for="email">Email *</label><input id="email" name="email" type="text" aria-required="true"></div>
+    <div class="field"><label for="phone">Phone</label><input id="phone" name="phone" type="text"></div>
+    <div class="field"><label for="resume">Resume/CV *</label><input id="resume" name="resume" type="file"></div>
+    <div class="field"><label for="linkedin">LinkedIn Profile</label><input id="linkedin" name="linkedin" type="text"></div>
+    <div class="field"><label for="city">Location (City) *</label>
+      <input id="city" role="combobox" aria-required="true" aria-controls="city-options" autocomplete="off">
+      <div id="city-options" role="listbox"></div></div>
+
+    <h3>Voluntary Self-Identification</h3>
+    <div class="field"><label for="gender">Gender</label>
+      <select id="gender"><option value="">Please select</option><option>Male</option><option>Female</option><option>Decline to self-identify</option></select></div>
+    <div class="field"><label for="veteran">Veteran Status *</label>
+      <select id="veteran" aria-required="true"><option value="">Please select</option><option>I am not a protected veteran</option><option>I identify as a veteran</option><option>I don't wish to answer</option></select></div>
+    <div id="errors" role="alert"></div>
+    <button type="submit" id="submit_app">Submit Application</button>
+  </form>
+  <script>
+    const CITIES = ['Ottawa, Ontario, Canada', 'Toronto, Ontario, Canada', 'Ottawa County, Michigan'];
+    const box = document.getElementById('city');
+    const list = document.getElementById('city-options');
+    box.addEventListener('input', () => {
+      list.innerHTML = '';
+      const q = box.value.toLowerCase();
+      if (q.length < 2) { list.classList.remove('open'); return; }
+      for (const c of CITIES.filter((c) => c.toLowerCase().startsWith(q))) {
+        const o = document.createElement('div'); o.setAttribute('role', 'option'); o.textContent = c;
+        o.addEventListener('click', () => { box.value = c; box.dataset.picked = c; list.classList.remove('open'); });
+        list.appendChild(o);
+      }
+      list.classList.add('open');
+    });
+    document.getElementById('application_form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const missing = [];
+      for (const id of ['first_name', 'last_name', 'email', 'veteran']) if (!document.getElementById(id).value) missing.push(id);
+      if (!document.getElementById('resume').files.length) missing.push('resume');
+      if (!box.dataset.picked) missing.push('city');
+      if (missing.length) { document.getElementById('errors').textContent = 'Missing: ' + missing.join(', '); return; }
+      location.href = 'done.html';
+    });
+  </script>
+</body></html>

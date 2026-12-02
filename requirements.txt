@@ -13,6 +13,9 @@ pillow>=11.0
 pytesseract>=0.3.13
 cryptography>=43.0
 
+# C9 Apply agent - opens the job site in a browser window (uses Chrome or Edge if installed)
+playwright>=1.45
+
 # C5 Data store - PostgreSQL driver (used when DATABASE_URL is set)
 psycopg[binary,pool]>=3.2
 

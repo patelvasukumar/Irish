@@ -102,6 +102,22 @@ class Settings:
     follow_up_after_days: int = int(_env("FOLLOW_UP_AFTER_DAYS", "7"))
     follow_up_max: int = int(_env("FOLLOW_UP_MAX", "2"))
 
+    # ---- C9 Apply agent (browser automation) -----------------------------------
+    # Browser for the apply agent: auto (Chrome, then Edge, then Playwright's Chromium) | chrome | msedge | chromium
+    apply_browser_channel: str = _env("APPLY_BROWSER_CHANNEL", "auto").lower()
+    # false = a visible window you can watch and take over (recommended)
+    apply_browser_headless: bool = _env("APPLY_BROWSER_HEADLESS", "false").lower() == "true"
+    # The agent's own browser profile: remembers job-site sign-ins, never committed.
+    apply_browser_profile_dir: Path = Path(
+        _env("APPLY_BROWSER_PROFILE_DIR", str(ROOT_DIR / "data" / "browser_profile"))
+    )
+    apply_step_timeout_seconds: float = float(_env("APPLY_STEP_TIMEOUT_SECONDS", "20"))
+    # How long the agent waits for your answer before it stops (minutes).
+    apply_wait_minutes: int = int(_env("APPLY_WAIT_MINUTES", "60"))
+    # After it finishes, the browser window stays open this long unless you close it (minutes).
+    apply_keep_open_minutes: int = int(_env("APPLY_KEEP_OPEN_MINUTES", "120"))
+    apply_max_pages: int = int(_env("APPLY_MAX_PAGES", "20"))
+
     # ---- Google Cloud storage (optional) -----------------------------------
     # Every saved resume / cover letter is also copied to gs://<bucket>/resumes/ when this is set.
     gcs_bucket: str = _env("GCS_BUCKET")

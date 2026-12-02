@@ -23,6 +23,7 @@ Kavya Vasani -> kavyavasani
 | Follow-up reminders (C7 + C2) | ✅ First version — reminder after 7 days with no reply, AI follow-up email |
 | Cover letter generator (C2) | ✅ First version — written per job, honesty checks, saved with the application |
 | Semantic match (embeddings + pgvector) | ✅ First version — overall fit, best resume, duplicate postings, similar past jobs |
+| Apply agent (C9) | ✅ First version — fills the job portal in a browser window, section by section; asks for missing answers, "is this correct?" after each section, and permission before it submits |
 | Graph RAG: Neo4j (C4) | ✅ Ready — used when `NEO4J_URI` is set (`python -m scripts.setup_neo4j`), in-memory skill graph otherwise; learns from saved job postings |
 
 ## Components
@@ -37,6 +38,7 @@ Kavya Vasani -> kavyavasani
 | — | Semantic match | `backend/semantic_match` | fastembed `bge-small-en-v1.5` (free, offline) + pgvector, in-app search fallback |
 | C7 | Job tracker agent | `backend/job_tracker` | Rule-based email classifier, read-only IMAP mailbox checked on a schedule |
 | C8 | Credential manager | `backend/credential_manager` | Fernet-encrypted logins, local key file only |
+| C9 | Apply agent | `backend/apply_agent` | Playwright in a visible Chrome / Edge window; rule-based field matching, free LLM only for long written questions |
 | — | Profile form | `backend/profile` | Builds a resume when the user has none |
 
 Every code folder has `independent/` (pure functions/classes, testable alone) and `dependent/` (files that connect to other parts).
@@ -180,6 +182,38 @@ Files go to `gs://<bucket>/resumes/<company>/<file>`; the save response shows th
 (`DELETE /history?target=all` or a file name) also deletes the cloud copy. The local file is always kept: a cloud error
 is shown as `cloud_error` and never stops the save.
 
+### Apply agent (C9)
+
+Tailor step 5 **"Open job portal to apply"** opens the job site in a browser window on this computer and fills the
+application for you:
+
+1. **Starts the application.** Clicks Apply (on Workday: *Autofill with Resume*, so Workday reads the tailored resume).
+2. **Signs in** with a saved login from **Logins**, only if you gave that site permission. Without one, or when the
+   site asks for a code, a CAPTCHA or a new account, it waits for you to do it in the browser window ("I did it, continue").
+   It never creates an account or solves a CAPTCHA by itself.
+3. **Fills one section at a time** from the Profile (name, email, phone, address, city, province, postal code, links,
+   school), your **Saved answers**, and the tailored resume (uploaded as `<Your_Name>_Resume.pdf`, also saved in
+   `history/<company>/`). Long written questions ("Why do you want to work here?") are written by the free AI model
+   from your resume and shown in **yellow** so you check them; with the offline model you are asked instead.
+4. **Asks you** for anything it does not know. Personal questions (gender, disability, veteran …), legal questions
+   (work authorization, sponsorship …) and every "I agree" box are **never guessed**. Tick *Save this answer for next
+   time* and it is not asked again (see Profile → Saved answers). "I agree" answers and ID / bank numbers are never saved.
+5. **"Is all this correct? Go further?"** after each section: change any value, then continue — or stop and finish
+   by hand. The browser window stays open.
+6. **"Submit this application?"** on the last page, with a summary. Only after **Submit application** does it press
+   the site's Submit button. When the site confirms, the job moves to the Job Tracker by itself, with a note of what
+   was sent (personal answers hidden).
+
+Setup (once): `pip install playwright`. It uses Google Chrome, or Microsoft Edge, if one is installed; otherwise also
+run `python -m playwright install chromium`. The agent has its own browser profile in `data/browser_profile/`
+(git-ignored), so job-site sign-ins are remembered. Settings in `.env`: `APPLY_BROWSER_CHANNEL` (auto / chrome / msedge /
+chromium), `APPLY_BROWSER_HEADLESS`, `APPLY_WAIT_MINUTES`.
+
+Works best on Workday, Greenhouse and Lever forms, and reads most other forms. Not done by the agent yet: adding extra
+work-experience or education entries with an "Add" button (Workday fills these from the resume), and uploading files
+other than the resume and cover letter — the review tells you to do these in the browser window.
+"Apply by hand instead" keeps the old way: open the link, apply yourself, then **Mark as submitted**.
+
 ### OCR setup (C3)
 
 Install Tesseract for Windows from https://github.com/UB-Mannheim/tesseract/wiki and, if it is not on PATH, set
@@ -210,6 +244,8 @@ Details: [frontend/README.md](frontend/README.md).
 | Write / edit / save a cover letter | `POST /cover-letters`, `PUT /cover-letters/{id}`, `POST /cover-letters/{id}/save` |
 | Save as DOCX/PDF/TXT into `history/<company>/` | `POST /tailored/{id}/save`, `GET /history`, `DELETE /history?target=all` |
 | Open job portal → "Waiting to submit" → Mark as submitted → tracker | `POST /applications/{id}/open-portal`, `POST /applications/{id}/submit` |
+| Apply agent: start, follow, answer, check a section, submit | `POST /applications/{id}/apply-agent`, `GET /apply-agent/{session}`, `POST /apply-agent/{session}/answers`, `.../review`, `.../submit`, `.../continue`, `.../stop`, `.../close`, `GET /apply-agent/status` |
+| Saved answers (reused by the apply agent) | `GET /apply-answers`, `PUT/DELETE /apply-answers/{id}` |
 | Tracker list, filters, details, status | `GET /tracker/jobs`, `GET/PATCH /tracker/jobs/{id}` |
 | Test email / mailbox check | `POST /tracker/emails`, `POST /tracker/check-mailbox` |
 | After "Successful" | `POST /tracker/success-action` (delete_history / save_zip / stop_tracker), `GET /tracker/export` |
@@ -236,6 +272,8 @@ python -m pytest testing/unit_tests -q
 ```
 
 Tests use a temporary data folder and the offline `stub` LLM, so they never touch your real data or need a model.
+The apply agent tests run a real, invisible browser against a fake Workday-style site in
+`testing/unit_tests/fake_portal/` (skipped when no browser is installed).
 To also test the PostgreSQL store, set `$env:TEST_DATABASE_URL = "postgresql://postgres:PASSWORD@localhost:5432/irish_test"` (a throwaway database).
 
 ## Folder structure
@@ -250,7 +288,7 @@ Irish/
                      platforms/web | android | ios (platform-only files and overrides)
   backend/           main.py, api/, text_recognition/ (C1), text_generation/ (C2),
                      image_recognition/ (C3), graph_rag/ (C4), storage/ (C5),
-                     job_tracker/ (C7), credential_manager/ (C8), profile/
+                     job_tracker/ (C7), credential_manager/ (C8), apply_agent/ (C9), profile/
   testing/           photo/  video/  text/  unit_tests/
   history/           saved resumes (local only, git-ignored)
   database/          postgres_schema.sql (C5) and neo4j_seed.cypher (C4)
@@ -263,6 +301,8 @@ Irish/
 - `.env`, the credential key and `data/irish_store.json` are git-ignored (risks R5, R11).
 - Passwords are encrypted and never returned by the API.
 - The app never opens a site or applies without the user's permission for that site.
+- The apply agent never presses Submit, accepts terms or creates an account without the user; passwords are never
+  sent to the AI model and never shown in the app.
 - The mailbox is opened read-only; only subject, sender, time and link are saved (R9).
 - Job links to private/local network addresses are refused.
 

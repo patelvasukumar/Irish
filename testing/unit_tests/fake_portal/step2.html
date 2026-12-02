@@ -1,0 +1,28 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Application Questions</title></head>
+<body>
+  <h2>Application Questions</h2>
+  <fieldset>
+    <legend>Are you legally authorized to work in Canada?*</legend>
+    <input type="radio" name="auth" id="auth-yes" value="yes"><label for="auth-yes">Yes</label>
+    <input type="radio" name="auth" id="auth-no" value="no"><label for="auth-no">No</label>
+  </fieldset>
+  <div><label for="why">Why do you want to work at Maple Software?*</label><textarea id="why" required></textarea></div>
+  <div><label for="cv">Resume/CV*</label><input id="cv" type="file" accept=".pdf,.docx" required></div>
+  <div><label for="pref">Preferred Name</label><input id="pref" type="text"></div>
+  <div><label><input type="checkbox" id="agree" required> I agree to the privacy policy*</label></div>
+  <div id="errors" role="alert"></div>
+  <button data-automation-id="bottom-navigation-next-button" id="next">Next</button>
+  <script>
+    document.getElementById('next').addEventListener('click', () => {
+      const missing = [];
+      if (!document.querySelector('input[name=auth]:checked')) missing.push('auth');
+      if (!document.getElementById('why').value) missing.push('why');
+      if (!document.getElementById('cv').files.length) missing.push('cv');
+      if (!document.getElementById('agree').checked) missing.push('agree');
+      if (missing.length) { document.getElementById('errors').textContent = 'Please fill in: ' + missing.join(', '); return; }
+      sessionStorage.setItem('cv', document.getElementById('cv').files[0].name);
+      location.href = 'review.html';
+    });
+  </script>
+</body></html>

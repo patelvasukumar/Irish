@@ -17,12 +17,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, RedirectResponse
 
 from backend.api.dependent.application_routes import router as application_router
+from backend.api.dependent.apply_routes import router as apply_router
 from backend.api.dependent.cover_letter_routes import router as cover_letter_router
 from backend.api.dependent.followup_routes import router as followup_router
 from backend.api.dependent.other_routes import cred_router, graph_router, profile_router, system_router
 from backend.api.dependent.resume_routes import router as resume_router
 from backend.api.dependent.semantic_routes import router as semantic_router
 from backend.api.dependent.tracker_routes import router as tracker_router
+from backend.apply_agent.dependent import agent_service
 from backend.job_tracker.dependent.mailbox import auto_check_loop
 from configuration.settings import ROOT_DIR, settings
 
@@ -37,6 +39,8 @@ async def lifespan(_app: FastAPI):
     task.cancel()
     with contextlib.suppress(asyncio.CancelledError):
         await task
+    # C9: close any browser window the apply agent still has open.
+    await asyncio.to_thread(agent_service.shutdown)
 
 
 app = FastAPI(
@@ -54,8 +58,8 @@ app.add_middleware(
 )
 
 for r in (
-    system_router, resume_router, semantic_router, cover_letter_router, application_router, tracker_router,
-    followup_router, cred_router, profile_router, graph_router,
+    system_router, resume_router, semantic_router, cover_letter_router, application_router, apply_router,
+    tracker_router, followup_router, cred_router, profile_router, graph_router,
 ):
     app.include_router(r, prefix=settings.api_prefix)
 

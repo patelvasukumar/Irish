@@ -1,4 +1,7 @@
-/** Profile form. Used to write a resume when the user has none. */
+/**
+ * Profile form. Used to write a resume when the user has none, and by the
+ * apply agent to fill job applications (plus the saved answers below).
+ */
 import React, { useCallback, useState } from 'react';
 import { View } from 'react-native';
 
@@ -20,6 +23,7 @@ import { useAction, useLoader } from '../../services/dependent/hooks';
 import { useApi } from '../../services/dependent/settings';
 import { splitList } from '../../services/independent/format';
 import { EMPTY_PROFILE, Education, Experience, Profile, Project } from '../../services/independent/types';
+import { SavedAnswersCard } from './SavedAnswersCard';
 
 const half = { flex: 1, minWidth: 160 } as const;
 
@@ -91,6 +95,22 @@ function ProfileForm({ initial, error }: { initial: Profile; error: string | nul
           </View>
           <View style={half}>
             <TextField label="Province" placeholder="ON" value={p.province ?? ''} onChangeText={set('province')} />
+          </View>
+        </Row>
+        <TextField
+          label="Street address"
+          hint="Only used to fill job applications"
+          placeholder="1385 Woodroffe Ave"
+          value={p.address ?? ''}
+          onChangeText={set('address')}
+          autoComplete="street-address"
+        />
+        <Row>
+          <View style={half}>
+            <TextField label="Postal code" placeholder="K2G 1V8" value={p.postal_code ?? ''} onChangeText={set('postal_code')} autoCapitalize="characters" autoComplete="postal-code" />
+          </View>
+          <View style={half}>
+            <TextField label="Country" placeholder="Canada" value={p.country ?? ''} onChangeText={set('country')} />
           </View>
         </Row>
         <Row>
@@ -181,6 +201,8 @@ function ProfileForm({ initial, error }: { initial: Profile; error: string | nul
       />
 
       <Button title="Save profile" icon="save-outline" loading={busy === 'save'} onPress={save} />
+
+      <SavedAnswersCard />
 
       <Dialog visible={preview !== null} title="Resume from your profile" onClose={() => setPreview(null)} wide>
         <Muted>This is the resume Irish uses when you pick “Profile” in the Tailor tab.</Muted>

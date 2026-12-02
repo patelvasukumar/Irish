@@ -5,6 +5,8 @@
 import { platform, PickedFile } from '@common/dependent';
 
 import type {
+  AgentSession,
+  AgentStatus,
   Application,
   ApplicationChanges,
   ApplicationDetail,
@@ -26,6 +28,7 @@ import type {
   Profile,
   Resume,
   ResumeOptions,
+  SavedAnswer,
   SimilarJobs,
   SuccessAction,
   Tailored,
@@ -172,6 +175,24 @@ export class ApiClient {
   submitApplication = (id: string) =>
     this.post<{ application: Application; job: Job; already_applied: boolean }>(`/applications/${id}/submit`);
   resumeOptions = () => this.get<ResumeOptions>('/applications/resume-options');
+
+  // ---- apply agent (C9): fills the application on the job portal, asks before it submits
+  applyAgentStatus = () => this.get<AgentStatus>('/apply-agent/status');
+  startApplyAgent = (appId: string, credential_id: string | null) =>
+    this.post<AgentSession>(`/applications/${appId}/apply-agent`, { credential_id });
+  latestApplyAgent = (appId: string) => this.get<AgentSession | null>(`/applications/${appId}/apply-agent`);
+  applyAgent = (id: string) => this.get<AgentSession>(`/apply-agent/${id}`);
+  agentAnswers = (id: string, answers: { field_id: string; value: string; save: boolean }[]) =>
+    this.post<AgentSession>(`/apply-agent/${id}/answers`, { answers });
+  agentReview = (id: string, action: 'continue' | 'stop', edits: { field_id: string; value: string }[] = []) =>
+    this.post<AgentSession>(`/apply-agent/${id}/review`, { action, edits });
+  agentSubmit = (id: string, approve: boolean) => this.post<AgentSession>(`/apply-agent/${id}/submit`, { approve });
+  agentContinue = (id: string) => this.post<AgentSession>(`/apply-agent/${id}/continue`);
+  agentStop = (id: string) => this.post<AgentSession>(`/apply-agent/${id}/stop`);
+  agentClose = (id: string) => this.post<AgentSession>(`/apply-agent/${id}/close`);
+  savedAnswers = () => this.get<SavedAnswer[]>('/apply-answers');
+  updateSavedAnswer = (id: string, answer: string) => this.put<SavedAnswer>(`/apply-answers/${id}`, { answer });
+  deleteSavedAnswer = (id: string) => this.del<{ deleted: string }>(`/apply-answers/${id}`);
   apply = (tailored_id: string, credential_id: string | null) =>
     this.post<{ job: Job; automation: string; open_url: string | null; already_applied: boolean }>('/apply', { tailored_id, credential_id });
 

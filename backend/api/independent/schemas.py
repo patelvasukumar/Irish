@@ -93,6 +93,39 @@ class OpenPortalRequest(BaseModel):
     credential_id: str | None = None
 
 
+# ---- Apply agent (C9) -------------------------------------------------------
+class StartApplyAgent(BaseModel):
+    credential_id: str | None = None
+
+
+class AgentAnswer(BaseModel):
+    field_id: str = Field(..., max_length=100)
+    value: str = Field("", max_length=5000)
+    save: bool = False
+
+
+class AgentAnswers(BaseModel):
+    answers: list[AgentAnswer] = Field(default_factory=list, max_length=200)
+
+
+class AgentEdit(BaseModel):
+    field_id: str = Field(..., max_length=100)
+    value: str = Field("", max_length=5000)
+
+
+class AgentReview(BaseModel):
+    action: Literal["continue", "stop"] = "continue"
+    edits: list[AgentEdit] = Field(default_factory=list, max_length=200)
+
+
+class AgentSubmit(BaseModel):
+    approve: bool
+
+
+class SavedAnswerUpdate(BaseModel):
+    answer: str = Field(..., min_length=1, max_length=5000)
+
+
 # ---- Tracker --------------------------------------------------------------
 class JobCreate(BaseModel):
     title: str = Field(..., max_length=200)
@@ -184,6 +217,10 @@ class Profile(BaseModel):
     province: str | None = None
     linkedin: str | None = None
     github: str | None = None
+    # Used by the apply agent for address fields on job sites.
+    address: str | None = None
+    postal_code: str | None = None
+    country: str | None = "Canada"
     summary: str = ""
     skills: list[str] = []
     experience: list[Experience] = []

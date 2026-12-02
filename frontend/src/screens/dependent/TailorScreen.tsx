@@ -7,7 +7,9 @@
  *      + overall fit, best saved resume, duplicate warning (semantic match)
  *   4. Tailored resume: write, edit, save to History                          -> C2
  *      + optional cover letter: write, edit, save to History                  -> C2
- *   5. Submit on the job portal, then "Mark as submitted" -> Job Tracker      -> C7, C8
+ *   5. Submit on the job portal: the apply agent fills it in a browser window,
+ *      asks for missing answers and "is this correct?" per section, and asks
+ *      before it submits; or apply by hand, then "Mark as submitted"         -> C7, C8, C9
  */
 import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -39,6 +41,8 @@ import { pickScreenshot } from '../../services/dependent/pickers';
 import { useApi } from '../../services/dependent/settings';
 import { formatDate, isValidUrl, place, safeFileName } from '../../services/independent/format';
 import type {
+  AgentSession,
+  AgentStatus,
   Application,
   ApplicationChanges,
   ApplicationDetail,
@@ -52,7 +56,9 @@ import type {
   TailorResult,
 } from '../../services/independent/types';
 import { cardSubtitle, cardTitle } from '../independent/applicationCards';
+import { showAgentPanel } from '../independent/applyAgent';
 import { ApplicationProgressPanel } from './ApplicationProgressPanel';
+import { ApplyAgentPanel } from './ApplyAgentPanel';
 import { CoverLetterPanel } from './CoverLetterPanel';
 import { ResumeChoice, ResumePickerDialog } from './ResumePickerDialog';
 import { SelectedResumePanel } from './SelectedResumePanel';
@@ -126,6 +132,9 @@ export default function TailorScreen() {
   const [credentials, setCredentials] = useState<Credential[]>([]);
   const [credentialId, setCredentialId] = useState<string | null>(null);
   const [waiting, setWaiting] = useState(false);
+  // Step 5 apply agent (C9): the session of the application on screen.
+  const [agent, setAgent] = useState<AgentSession | null>(null);
+  const [agentStatus, setAgentStatus] = useState<AgentStatus | null>(null);
   // Cover letter: the panel is rebuilt (fresh state) for each application/resume/posting.
   const [letterSession, setLetterSession] = useState(0);
   const [initialLetter, setInitialLetter] = useState<CoverLetter | null>(null);
@@ -205,6 +214,10 @@ export default function TailorScreen() {
     api.credentials().then(setCredentials).catch(() => setCredentials([]));
   }, [api]);
 
+  useEffect(() => {
+    api.applyAgentStatus().then(setAgentStatus).catch(() => setAgentStatus(null));
+  }, [api]);
+
   /** Step 3 runs by itself when the resume and the posting are both ready. */
   const runMatch = useCallback(
     (c: ResumeChoice | null, p: Posting | null, savedScore: number | null = null) => {
@@ -267,6 +280,7 @@ export default function TailorScreen() {
     setDraft('');
     setSavedPath(null);
     setWaiting(false);
+    setAgent(null);
     setCredentialId(null);
     setLink('');
     setPostingText('');
@@ -311,6 +325,11 @@ export default function TailorScreen() {
         setCredentialId(d.credential_id);
         setWaiting(d.waiting_to_submit);
         runMatch(c, d.posting, d.match_score);
+        // An apply agent may still be working on this application (or its window is open).
+        api
+          .latestApplyAgent(id)
+          .then((s) => slot.current.id === id && setAgent(s))
+          .catch(() => {});
       } catch (e) {
         toast((e as Error).message, 'danger');
       } finally {
@@ -461,6 +480,40 @@ export default function TailorScreen() {
     setWaiting(true);
     if (r.open_url) Linking.openURL(r.open_url).catch(() => toast('Could not open the job posting link', 'danger'));
   };
+
+  /** Step 5 with the apply agent: open the site and fill the application, section by section. */
+  const startAgent = async () => {
+    if (!result) return;
+    if (dirty) await saveEdits();
+    await saveQueue.current;
+    const id = slot.current.id;
+    if (!id) return;
+    const s = await run('agent', () => api.startApplyAgent(id, credentialId));
+    if (!s || slot.current.id !== id) return;
+    setAgent(s);
+    setWaiting(true);
+    api.application(id).then(upsertCard).catch(() => {});
+  };
+
+  const onAgentSession = useCallback(
+    (s: AgentSession) => setAgent((cur) => (cur && cur.application_id !== s.application_id ? cur : s)),
+    [],
+  );
+
+  /** The agent submitted it: same as "Mark as submitted". */
+  const onAgentSubmitted = useCallback(
+    (s: AgentSession) => {
+      const id = s.application_id;
+      toast('Submitted by the apply agent – moved to the Job Tracker', 'success');
+      setApps((list) => (list ?? []).filter((a) => a.id !== id));
+      if (slot.current.id === id) {
+        startBlank();
+        setTab('progress');
+      }
+      if (s.job) setSubmitted({ jobId: s.job.id, text: [s.job.title, s.job.company].filter(Boolean).join(' · ') });
+    },
+    [startBlank, toast],
+  );
 
   const markSubmitted = async () => {
     await saveQueue.current;
@@ -764,12 +817,23 @@ export default function TailorScreen() {
         step={5}
         done={false}
         title="Submit on the job portal"
-        subtitle={waiting ? 'Waiting for you to submit' : 'Stays in Application progress until it is submitted'}
+        subtitle={
+          showAgentPanel(agent)
+            ? 'The apply agent is filling it in'
+            : waiting
+              ? 'Waiting for you to submit'
+              : 'Stays in Application progress until it is submitted'
+        }
       >
         {!result ? (
           <Muted>Finish the steps above first.</Muted>
+        ) : agent && showAgentPanel(agent) ? (
+          <ApplyAgentPanel session={agent} onSession={onAgentSession} onSubmitted={onAgentSubmitted} />
         ) : waiting ? (
           <>
+            {agent && agent.state !== 'submitted' ? (
+              <Banner tone={agent.state === 'failed' ? 'danger' : 'info'} title={`Apply agent: ${agent.state_label}`} message={agent.message} />
+            ) : null}
             <Banner
               tone="warning"
               title="Waiting for you to submit"
@@ -777,6 +841,9 @@ export default function TailorScreen() {
             />
             <Row>
               <Button title="Mark as submitted" icon="checkmark-done" loading={busy === 'submit'} onPress={markSubmitted} />
+              {posting?.url && agentStatus?.available ? (
+                <Button title="Let Irish fill it again" variant="secondary" icon="sparkles-outline" loading={busy === 'agent'} onPress={startAgent} />
+              ) : null}
               {posting?.url ? (
                 <Button
                   title="Open portal again"
@@ -808,12 +875,28 @@ export default function TailorScreen() {
             ) : (
               <Muted>Tip: save a company login with permission in Logins to let Irish sign in for you.</Muted>
             )}
-            <Button
-              title={posting?.url ? 'Open job portal to apply' : 'I am applying now'}
-              icon={posting?.url ? 'open-outline' : 'paper-plane-outline'}
-              loading={busy === 'portal'}
-              onPress={openPortal}
-            />
+            {posting?.url && agentStatus?.available ? (
+              <>
+                <Muted>
+                  Irish opens the job site in a browser window on this computer and fills it in for you. After each section
+                  it asks you to check it, it asks you for anything it does not know, and it never submits without your OK.
+                </Muted>
+                <Button title="Open job portal to apply" icon="open-outline" loading={busy === 'agent'} onPress={startAgent} />
+                <Button title="Apply by hand instead" variant="ghost" icon="hand-left-outline" small loading={busy === 'portal'} onPress={openPortal} />
+              </>
+            ) : (
+              <>
+                {posting?.url && agentStatus && !agentStatus.available ? (
+                  <Banner tone="info" title="Automatic filling is off on this computer" message={agentStatus.message} />
+                ) : null}
+                <Button
+                  title={posting?.url ? 'Open job portal to apply' : 'I am applying now'}
+                  icon={posting?.url ? 'open-outline' : 'paper-plane-outline'}
+                  loading={busy === 'portal'}
+                  onPress={openPortal}
+                />
+              </>
+            )}
             {!posting?.url ? (
               <Muted>This posting has no link. Apply on the company&apos;s site, then mark it submitted here.</Muted>
             ) : null}

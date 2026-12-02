@@ -350,6 +350,10 @@ export interface Profile {
   province?: string | null;
   linkedin?: string | null;
   github?: string | null;
+  /** Used by the apply agent for address fields on job sites. */
+  address?: string | null;
+  postal_code?: string | null;
+  country?: string | null;
   summary: string;
   skills: string[];
   experience: Experience[];
@@ -366,6 +370,9 @@ export const EMPTY_PROFILE: Profile = {
   province: '',
   linkedin: '',
   github: '',
+  address: '',
+  postal_code: '',
+  country: 'Canada',
   summary: '',
   skills: [],
   experience: [],
@@ -373,6 +380,126 @@ export const EMPTY_PROFILE: Profile = {
   projects: [],
   certifications: [],
 };
+
+// ---- Apply agent (C9): fills the application on the job portal ----
+export type AgentState =
+  | 'starting'
+  | 'opening'
+  | 'signing_in'
+  | 'filling'
+  | 'waiting_for_answers'
+  | 'waiting_for_review'
+  | 'waiting_for_submit'
+  | 'needs_user_action'
+  | 'submitting'
+  | 'submitted'
+  | 'stopped'
+  | 'failed';
+
+/** Where a filled value came from. */
+export type AgentSource =
+  | 'profile'
+  | 'default'
+  | 'saved'
+  | 'resume_file'
+  | 'cover_letter'
+  | 'site'
+  | 'ai'
+  | 'you'
+  | 'empty'
+  | 'manual';
+
+export type AgentFieldKind =
+  | 'text'
+  | 'email'
+  | 'tel'
+  | 'url'
+  | 'number'
+  | 'date'
+  | 'textarea'
+  | 'combo'
+  | 'select'
+  | 'radio'
+  | 'listbox'
+  | 'checkbox'
+  | 'file';
+
+/** Something Irish could not fill by itself. */
+export interface AgentQuestion {
+  field_id: string;
+  label: string;
+  kind: AgentFieldKind;
+  options: string[] | null;
+  required: boolean;
+  reason: string;
+  /** False for "I agree" boxes and ID / bank numbers: never saved. */
+  can_save: boolean;
+  save_default: boolean;
+  sensitive: boolean;
+  suggestion: string;
+}
+
+/** One filled field, shown in "Check this section" and the final summary. */
+export interface AgentRow {
+  field_id: string;
+  label: string;
+  kind: AgentFieldKind;
+  options: string[] | null;
+  required: boolean;
+  sensitive: boolean;
+  section: string | null;
+  value: string;
+  display: string;
+  source: AgentSource;
+  source_label: string;
+  warning: string | null;
+  editable: boolean;
+}
+
+export interface AgentSession {
+  id: string;
+  application_id: string;
+  state: AgentState;
+  state_label: string;
+  message: string;
+  site: string;
+  url: string;
+  company: string | null;
+  title: string | null;
+  browser: string | null;
+  page: number;
+  section: string | null;
+  questions: AgentQuestion[];
+  review: { section: string; rows: AgentRow[]; errors: string[] } | null;
+  summary: { section: string; rows: AgentRow[] }[];
+  /** Error messages the job site showed. */
+  errors: string[];
+  filled: number;
+  events: { at: string; text: string }[];
+  job: { id: string; title: string | null; company: string | null } | null;
+  browser_open: boolean;
+  started_at: string;
+  updated_at: string;
+  finished_at: string | null;
+}
+
+export interface AgentStatus {
+  available: boolean;
+  message: string;
+  browser: string;
+  headless: boolean;
+}
+
+/** An answer the apply agent reuses on the next application. */
+export interface SavedAnswer {
+  id: string;
+  question: string;
+  key: string;
+  answer: string;
+  sensitive: boolean;
+  created_at: string;
+  updated_at: string;
+}
 
 export interface Health {
   status: string;

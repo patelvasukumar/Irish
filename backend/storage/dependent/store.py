@@ -27,6 +27,7 @@ EMAILS = "job_emails"
 CREDENTIALS = "credentials"
 COVER_LETTERS = "cover_letters"  # cover letters written for a posting
 APPLICATIONS = "applications"  # in-progress applications (Tailor tab)
+APPLY_ANSWERS = "apply_answers"  # answers the apply agent may reuse ("Saved answers")
 
 if TYPE_CHECKING:  # avoid importing psycopg when it is not installed
     from backend.storage.independent.postgres_store import PostgresStore

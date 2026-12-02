@@ -1,0 +1,48 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>My Information</title>
+<style>
+  ul[role=listbox] { display: none; border: 1px solid #999; list-style: none; padding: 4px; }
+  ul[role=listbox].open { display: block; }
+  li[role=option] { padding: 4px; cursor: pointer; }
+</style></head>
+<body>
+  <h2>My Information</h2>
+  <div data-automation-id="formField-firstName"><label for="fn">First Name*</label><input id="fn" type="text" required></div>
+  <div data-automation-id="formField-lastName"><label for="ln">Last Name*</label><input id="ln" type="text" required></div>
+  <div><label for="em">Email*</label><input id="em" type="email" required></div>
+  <div><label for="ph">Phone Number*</label><input id="ph" type="tel" required></div>
+  <div><label for="pt">Phone Device Type*</label>
+    <select id="pt" required><option value="">Select One</option><option>Home</option><option>Mobile</option><option>Work</option></select></div>
+  <div data-automation-id="formField-country"><label for="country">Country*</label>
+    <button id="country" type="button" aria-haspopup="listbox">Select One</button>
+    <ul role="listbox" id="country-list">
+      <li role="option">United States of America</li><li role="option">Canada</li><li role="option">Mexico</li>
+    </ul></div>
+  <div><label for="prov">Province*</label>
+    <select id="prov" required><option value="">Select One</option><option>Alberta</option><option>Ontario</option><option>Quebec</option></select></div>
+  <div><label for="city">City*</label><input id="city" type="text" required></div>
+  <div><label for="postal">Postal Code*</label><input id="postal" type="text" required></div>
+  <div><label for="hear">How did you hear about us?*</label>
+    <select id="hear" required><option value="">Select One</option><option>LinkedIn</option><option>Job board</option><option>Friend</option></select></div>
+  <div id="errors" role="alert"></div>
+  <button data-automation-id="bottom-navigation-next-button" id="next">Save and Continue</button>
+  <script>
+    const btn = document.getElementById('country');
+    const list = document.getElementById('country-list');
+    btn.addEventListener('click', () => list.classList.toggle('open'));
+    list.querySelectorAll('[role=option]').forEach((o) => o.addEventListener('click', () => {
+      btn.textContent = o.textContent; list.classList.remove('open');
+    }));
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') list.classList.remove('open'); });
+    document.getElementById('next').addEventListener('click', () => {
+      const missing = [];
+      for (const id of ['fn', 'ln', 'em', 'ph', 'pt', 'prov', 'city', 'postal', 'hear']) {
+        if (!document.getElementById(id).value) missing.push(id);
+      }
+      if (btn.textContent.trim() !== 'Canada') missing.push('country');
+      if (missing.length) { document.getElementById('errors').textContent = 'Please fill in: ' + missing.join(', '); return; }
+      sessionStorage.setItem('phone', document.getElementById('ph').value);
+      location.href = 'step2.html';
+    });
+  </script>
+</body></html>
