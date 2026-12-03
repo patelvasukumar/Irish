@@ -16,7 +16,7 @@ from backend.job_tracker.independent.email_classifier import (
     should_auto_update,
     title_from_subject,
 )
-from backend.job_tracker.independent.filters import filter_jobs, filter_options
+from backend.job_tracker.independent.filters import filter_jobs, filter_options, status_counts
 from backend.storage.dependent.store import EMAILS, JOBS, get_store
 from backend.text_recognition.independent.skill_extractor import normalize_province
 
@@ -81,6 +81,8 @@ def list_jobs(**filters) -> dict:
         "jobs": filter_jobs(jobs, **filters), "filters": filter_options(jobs), "state": get_state(),
         # Counted over all jobs, so the reminder shows even when a filter hides them.
         "follow_ups_due": sum(1 for j in jobs if j["follow_up"]["due"]),
+        # Status summary row at the top of the Tracker (also over all jobs).
+        "status_counts": status_counts(jobs),
     }
 
 

@@ -57,3 +57,18 @@ def test_jobs_are_saved_with_the_full_province_name():
     assert edited["province"] == "Quebec"
     ids = [j["id"] for j in client.get("/api/tracker/jobs", params={"province": "QC"}).json()["jobs"]]
     assert a["id"] in ids and b["id"] not in ids
+
+
+# ---- status summary row (counts over all jobs, also when a filter is on) ----------------
+def test_status_counts_cover_all_jobs():
+    from backend.job_tracker.independent.filters import status_counts
+
+    assert status_counts([_job(status="Applied"), _job(status="Applied"), _job(status="Rejected"), _job(status="?")]) == {
+        "Applied": 2, "Interview in progress": 0, "Rejected": 1, "Successful": 0,
+    }
+    a = client.post("/api/tracker/jobs", json={"title": "Count A", "company": "CountCo"}).json()
+    client.patch(f"/api/tracker/jobs/{a['id']}", json={"status": "Rejected"})
+    all_counts = client.get("/api/tracker/jobs").json()["status_counts"]
+    filtered = client.get("/api/tracker/jobs", params={"status": "Applied"}).json()
+    assert filtered["status_counts"] == all_counts and all_counts["Rejected"] >= 1
+    assert all(j["status"] == "Applied" for j in filtered["jobs"])

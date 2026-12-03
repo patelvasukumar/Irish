@@ -29,6 +29,7 @@ import {
 } from '@common/dependent';
 
 import { useAction } from '../../services/dependent/hooks';
+import { TrackerSummary } from './TrackerSummary';
 import { useApi } from '../../services/dependent/settings';
 import { formatDate, place, timeAgo } from '../../services/independent/format';
 import { JOB_STATUSES, JobList } from '../../services/independent/types';
@@ -180,6 +181,11 @@ export default function TrackerScreen() {
           </Row>
         </View>
       )}
+      <TrackerSummary
+        counts={data?.status_counts}
+        selected={filters.status}
+        onSelect={(status) => set({ status: toggle(filters.status, status) })}
+      />
       {loading && !data ? (
         <Loading label="Loading jobs…" />
       ) : error && !data ? (

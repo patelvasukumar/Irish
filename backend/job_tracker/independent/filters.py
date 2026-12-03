@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
+from backend.job_tracker.independent.email_classifier import JobStatus
 from backend.text_recognition.independent.skill_extractor import normalize_province
 
 
@@ -73,3 +74,12 @@ def filter_options(jobs: list[dict]) -> dict:
         "provinces": distinct("province", _province),
         "statuses": distinct("status"),
     }
+
+
+def status_counts(jobs: list[dict]) -> dict[str, int]:
+    """How many jobs have each of the four statuses (0 when none), in the usual order."""
+    counts = {s.value: 0 for s in JobStatus}
+    for job in jobs:
+        if job.get("status") in counts:
+            counts[job["status"]] += 1
+    return counts

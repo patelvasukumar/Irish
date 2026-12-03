@@ -1,5 +1,6 @@
 /** Pure helpers for the tracker filter bar. */
 import type { JobFilters } from '../../services/dependent/api';
+import { JOB_STATUSES, JobStatus } from '../../services/independent/types';
 
 export const TIME_OPTIONS = [
   { value: 'all', label: 'All time' },
@@ -46,4 +47,13 @@ export function activeFilterCount(f: FilterState): number {
 /** Tap a selected chip again to clear it. */
 export function toggle(current: string | null, value: string): string | null {
   return current === value ? null : value;
+}
+
+/** The four statuses in the usual order with their counts, and the total (summary row). */
+export function statusSummary(counts: Partial<Record<JobStatus, number>> = {}): {
+  items: { status: JobStatus; count: number }[];
+  total: number;
+} {
+  const items = JOB_STATUSES.map((status) => ({ status, count: counts[status] ?? 0 }));
+  return { items, total: items.reduce((sum, i) => sum + i.count, 0) };
 }

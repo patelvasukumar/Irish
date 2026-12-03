@@ -297,6 +297,8 @@ export interface JobList {
   state: { enabled: boolean };
   /** Jobs that need a follow-up now, counted over all jobs (not only the filtered ones). */
   follow_ups_due?: number;
+  /** Jobs per status over all jobs, for the summary row at the top of the Tracker. */
+  status_counts?: Partial<Record<JobStatus, number>>;
 }
 
 export interface EmailResult {
