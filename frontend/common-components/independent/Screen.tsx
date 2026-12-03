@@ -11,12 +11,15 @@ export interface ScreenProps {
   children: React.ReactNode;
   refreshing?: boolean;
   onRefresh?: () => void;
+  /** Optional: lets a screen scroll to one of its sections (e.g. a profile hint). */
+  scrollRef?: React.Ref<React.ComponentRef<typeof ScrollView>>;
 }
 
 /** Scrollable page with a centred, max-width column (looks right on phone and desktop). */
-export function Screen({ title, subtitle, actions, children, refreshing, onRefresh }: ScreenProps) {
+export function Screen({ title, subtitle, actions, children, refreshing, onRefresh, scrollRef }: ScreenProps) {
   return (
     <ScrollView
+      ref={scrollRef}
       style={styles.scroll}
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"

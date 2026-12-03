@@ -21,6 +21,7 @@ export {
   Label,
   Loading,
   Muted,
+  ProgressBar,
   ScoreRing,
   SectionTitle,
   StatusBadge,

@@ -2,17 +2,20 @@
  * Profile form. Used to write a resume when the user has none, and by the
  * apply agent to fill job applications (plus the saved answers below).
  */
-import React, { useCallback, useState } from 'react';
-import { View } from 'react-native';
+import React, { useCallback, useRef, useState } from 'react';
+import { LayoutChangeEvent, ScrollView, View } from 'react-native';
 
 import {
   Banner,
   Button,
   Card,
+  Chip,
+  ChipRow,
   Dialog,
   Loading,
   MarkdownView,
   Muted,
+  ProgressBar,
   Row,
   Screen,
   spacing,
@@ -23,6 +26,7 @@ import { useAction, useLoader } from '../../services/dependent/hooks';
 import { useApi } from '../../services/dependent/settings';
 import { splitList } from '../../services/independent/format';
 import { EMPTY_PROFILE, Education, Experience, Profile, Project } from '../../services/independent/types';
+import { completenessTitle, profileCompleteness, ProfileSection } from '../independent/profileCompleteness';
 import { SavedAnswersCard } from './SavedAnswersCard';
 
 const half = { flex: 1, minWidth: 160 } as const;
@@ -44,6 +48,18 @@ function ProfileForm({ initial, error }: { initial: Profile; error: string | nul
   const [skillsText, setSkillsText] = useState(initial.skills.join(', '));
   const [certsText, setCertsText] = useState(initial.certifications.join(', '));
   const [preview, setPreview] = useState<string | null>(null);
+
+  // Completeness meter: tapping a hint scrolls to its section.
+  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const sectionY = useRef<Partial<Record<ProfileSection, number>>>({});
+  const record = (section: ProfileSection, e: LayoutChangeEvent) => {
+    sectionY.current[section] = e.nativeEvent.layout.y;
+  };
+  const jumpTo = (section: ProfileSection) => {
+    const y = sectionY.current[section];
+    if (y !== undefined) scroll.current?.scrollTo({ y: Math.max(0, y - spacing.md), animated: true });
+  };
+  const { percent, missing } = profileCompleteness(p, splitList(skillsText));
 
   const set = <K extends keyof Profile>(k: K) => (v: Profile[K]) => setP((prev) => ({ ...prev, [k]: v }));
 
@@ -68,6 +84,7 @@ function ProfileForm({ initial, error }: { initial: Profile; error: string | nul
 
   return (
     <Screen
+      scrollRef={scroll}
       title="Profile"
       subtitle="Your details. If you have no resume, Irish writes one from this form."
       actions={
@@ -79,6 +96,27 @@ function ProfileForm({ initial, error }: { initial: Profile; error: string | nul
     >
       {error && <Banner tone="danger" message={error} />}
 
+      <Card
+        title={completenessTitle(percent)}
+        icon={percent >= 100 ? 'checkmark-circle-outline' : 'speedometer-outline'}
+        subtitle={
+          percent >= 100
+            ? 'Great: Irish has everything it needs to write your resume and fill job forms.'
+            : 'A fuller profile gives a better resume and fewer questions from the apply agent.'
+        }
+      >
+        <ProgressBar percent={percent} label={completenessTitle(percent)} />
+        {missing.length > 0 && (
+          <ChipRow>
+            {missing.map((m) => (
+              <Chip key={m.key} label={m.hint} icon="add-circle-outline" tone="info" onPress={() => jumpTo(m.section)} />
+            ))}
+          </ChipRow>
+        )}
+        {percent < 100 && <Muted>Changes count right away. Press Save to keep them.</Muted>}
+      </Card>
+
+      <View onLayout={(e) => record('contact', e)}>
       <Card title="Contact" icon="person-outline">
         <TextField label="Full name *" value={p.full_name} onChangeText={set('full_name')} autoComplete="name" />
         <Row>
@@ -122,13 +160,17 @@ function ProfileForm({ initial, error }: { initial: Profile; error: string | nul
           </View>
         </Row>
       </Card>
+      </View>
 
+      <View onLayout={(e) => record('summary', e)}>
       <Card title="Summary and skills" icon="sparkles-outline">
         <TextField label="Summary" lines={3} value={p.summary} onChangeText={set('summary')} placeholder="Two or three sentences about you" />
         <TextField label="Skills" hint="Separate with commas" value={skillsText} onChangeText={setSkillsText} placeholder="Python, React, SQL, Teamwork" />
         <TextField label="Certifications" hint="Separate with commas" value={certsText} onChangeText={setCertsText} />
       </Card>
+      </View>
 
+      <View onLayout={(e) => record('experience', e)}>
       <ListCard<Experience>
         title="Work experience"
         icon="briefcase-outline"
@@ -157,7 +199,9 @@ function ProfileForm({ initial, error }: { initial: Profile; error: string | nul
           </>
         )}
       />
+      </View>
 
+      <View onLayout={(e) => record('education', e)}>
       <ListCard<Education>
         title="Education"
         icon="school-outline"
@@ -178,7 +222,9 @@ function ProfileForm({ initial, error }: { initial: Profile; error: string | nul
           </>
         )}
       />
+      </View>
 
+      <View onLayout={(e) => record('projects', e)}>
       <ListCard<Project>
         title="Projects"
         icon="construct-outline"
@@ -199,6 +245,7 @@ function ProfileForm({ initial, error }: { initial: Profile; error: string | nul
           </>
         )}
       />
+      </View>
 
       <Button title="Save profile" icon="save-outline" loading={busy === 'save'} onPress={save} />
 

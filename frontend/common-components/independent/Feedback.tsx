@@ -98,6 +98,23 @@ export function ScoreRing({ score, size = 92, label = 'match' }: { score: number
   );
 }
 
+/** Horizontal progress bar (0-100). Screen readers hear "<label>, 60 percent". */
+export function ProgressBar({ percent, label }: { percent: number; label: string }) {
+  const value = Math.max(0, Math.min(100, Math.round(percent)));
+  const tone = value >= 100 ? colors.primary : value >= 50 ? colors.primaryDark : colors.warning;
+  return (
+    <View
+      style={styles.progressTrack}
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel={label}
+      accessibilityValue={{ min: 0, max: 100, now: value, text: `${value} percent` }}
+    >
+      <View style={[styles.progressFill, { width: `${value}%`, backgroundColor: tone }]} />
+    </View>
+  );
+}
+
 export function SectionTitle({ children, right }: { children: React.ReactNode; right?: React.ReactNode }) {
   return (
     <View style={styles.sectionRow}>
@@ -120,6 +137,8 @@ export function Muted({ children, numberOfLines }: { children: React.ReactNode; 
 }
 
 const styles = StyleSheet.create({
+  progressTrack: { height: 10, borderRadius: 999, backgroundColor: colors.border, overflow: 'hidden' },
+  progressFill: { height: '100%', borderRadius: 999 },
   banner: {
     flexDirection: 'row',
     gap: spacing.sm,
