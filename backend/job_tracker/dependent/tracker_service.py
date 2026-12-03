@@ -18,6 +18,7 @@ from backend.job_tracker.independent.email_classifier import (
 )
 from backend.job_tracker.independent.filters import filter_jobs, filter_options
 from backend.storage.dependent.store import EMAILS, JOBS, get_store
+from backend.text_recognition.independent.skill_extractor import normalize_province
 
 TRACKER_STATE = "tracker_state"
 
@@ -42,7 +43,9 @@ def add_job(data: dict) -> dict:
         # No placeholder text: the tracker shows nothing for an unknown company.
         "company": data.get("company") or None,
         "city": data.get("city"),
-        "province": data.get("province"),
+        # Full name ("Ontario", not "ON"), the same as the profile form, so the
+        # province filter does not show the same province twice.
+        "province": normalize_province(data.get("province")),
         "country": "Canada",
         "url": data.get("url"),
         "status": data.get("status") or JobStatus.APPLIED.value,
@@ -100,6 +103,8 @@ def update_job(job_id: str, changes: dict, by: str = "user") -> dict | None:
     if not job:
         return None
     changes = {k: v for k, v in changes.items() if v is not None}
+    if "province" in changes:
+        changes["province"] = normalize_province(changes["province"])
     if "status" in changes and changes["status"] != job.get("status"):
         history = job.get("status_history", []) + [{"status": changes["status"], "at": _now(), "by": by}]
         changes["status_history"] = history

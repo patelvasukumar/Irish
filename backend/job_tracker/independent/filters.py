@@ -3,6 +3,17 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
+from backend.text_recognition.independent.skill_extractor import normalize_province
+
+
+def _same(a: str | None, b: str | None) -> bool:
+    return (a or "").strip().lower() == (b or "").strip().lower()
+
+
+def _province(value: str | None) -> str:
+    """'ON', 'on' and 'Ontario' are the same province (jobs saved before the fix may hold 'ON')."""
+    return normalize_province(value) or ""
+
 
 def _parse(ts: str | None) -> datetime | None:
     if not ts:
@@ -29,11 +40,11 @@ def filter_jobs(
         applied = _parse(job.get("applied_at") or job.get("created_at"))
         if since and (applied is None or applied < since):
             continue
-        if company and (job.get("company") or "").lower() != company.lower():
+        if company and not _same(job.get("company"), company):
             continue
-        if city and (job.get("city") or "").lower() != city.lower():
+        if city and not _same(job.get("city"), city):
             continue
-        if province and (job.get("province") or "").lower() != province.lower():
+        if province and not _same(_province(job.get("province")), _province(province)):
             continue
         if status and job.get("status") != status:
             continue
@@ -46,12 +57,19 @@ def filter_jobs(
 
 def filter_options(jobs: list[dict]) -> dict:
     """Only values that exist in the list (Ottawa appears only if a job is in Ottawa)."""
-    def distinct(key: str) -> list[str]:
-        return sorted({j[key] for j in jobs if j.get(key)})
+    def distinct(key: str, clean=lambda v: v.strip()) -> list[str]:
+        # One entry per value, ignoring case and spaces ("Ottawa" = "ottawa ");
+        # the first spelling seen is shown.
+        seen: dict[str, str] = {}
+        for j in jobs:
+            value = clean(j.get(key) or "")
+            if value:
+                seen.setdefault(value.lower(), value)
+        return sorted(seen.values(), key=str.lower)
 
     return {
         "companies": distinct("company"),
         "cities": distinct("city"),
-        "provinces": distinct("province"),
+        "provinces": distinct("province", _province),
         "statuses": distinct("status"),
     }
