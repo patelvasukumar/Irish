@@ -20,10 +20,15 @@ export function Banner({
     danger: { fg: colors.danger, bg: colors.dangerSoft, icon: 'alert-circle' as const },
     success: { fg: colors.primaryDark, bg: colors.primarySoft, icon: 'checkmark-circle' as const },
   }[tone];
+  // One screen-reader element (title + message read together). Errors are an
+  // "alert", and Android's TalkBack announces errors and warnings as soon as
+  // they appear (live region), not only when the user swipes to them.
   return (
     <View
       style={[styles.banner, { backgroundColor: map.bg }]}
+      accessible
       accessibilityRole={tone === 'danger' ? 'alert' : undefined}
+      accessibilityLiveRegion={tone === 'danger' ? 'assertive' : tone === 'warning' ? 'polite' : 'none'}
     >
       <Ionicons name={map.icon} size={18} color={map.fg} />
       <View style={{ flex: 1 }}>
