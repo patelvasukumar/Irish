@@ -68,7 +68,13 @@ To override a component on one platform, add it to that platform's `overrides` o
 ## Checks
 
 ```powershell
+npm test             # unit tests (Jest + React Native Testing Library)
 npx tsc --noEmit     # typecheck
 npx expo lint        # lint
 npx expo-doctor      # dependency / config check
 ```
+
+Tests live in `frontend/tests/`: the pure helpers in the `independent` folders (tracker filters,
+formatting, Application progress cards) and the common components (Button, Segmented, Chip,
+StatusBadge, ScoreRing, Banner), including what a screen reader hears. Icons are replaced by a
+plain element in `tests/setup.ts`, because tests cannot load fonts.
