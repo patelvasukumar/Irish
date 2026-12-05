@@ -54,7 +54,7 @@ def tesseract_version(tesseract_cmd: str = "") -> str | None:
     try:
         pytesseract = configure(tesseract_cmd)
         return str(pytesseract.get_tesseract_version()).splitlines()[0]
-    except Exception:  # noqa: BLE001 - not installed, wrong path, broken install
+    except (Exception, SystemExit):  # noqa: BLE001 - not installed, wrong path, odd version text
         return None
 
 
