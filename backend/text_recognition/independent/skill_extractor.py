@@ -257,9 +257,34 @@ def extract_location(text: str) -> dict[str, str | None]:
     return {"city": city, "province": province}
 
 
+# Website menus that a screenshot (C3) or a copied page puts above the posting.
+_PAGE_CHROME = re.compile(
+    r"(?i)\b(sign ?in|log ?in|sign ?up|register|post a job|search jobs?|menu|my jobs|saved jobs|"
+    r"skip to (main )?content|home)\b"
+)
+_NOT_A_COMPANY = re.compile(
+    r"(?i)\b(remote|hybrid|on-?site|full[- ]?time|part[- ]?time|permanent|contract|temporary|job|description|"
+    r"about|overview|apply|posted|salary|summary|responsibilities|requirements|location)\b"
+)
+
+
+def _is_page_chrome(line: str) -> bool:
+    return bool(_PAGE_CHROME.search(line)) and (len(line.split()) <= 8 or "|" in line)
+
+
+def _looks_like_company_line(line: str) -> bool:
+    """'Northern Lights Analytics' or 'Maple Software Inc.' on its own line under the title."""
+    words = line.split()
+    if not 1 <= len(words) <= 5 or re.search(r"[\d,:;!?]", line) or _NOT_A_COMPANY.search(line):
+        return False
+    return all(w[0].isupper() or w in {"&", "and", "of"} for w in words)
+
+
 def guess_title_and_company(text: str) -> dict[str, str | None]:
     """Best-effort guess of the job title and company from a posting."""
     lines = [l.strip() for l in (text or "").splitlines() if l.strip()]
+    while len(lines) > 1 and _is_page_chrome(lines[0]):
+        lines = lines[1:]  # skip the job board's menu bar
     title = company = None
     for line in lines[:15]:
         m = re.match(r"(?i)^(job\s*title|position|role)\s*[:\-]\s*(.+)$", line)
@@ -280,6 +305,8 @@ def guess_title_and_company(text: str) -> dict[str, str | None]:
         m = re.match(r"^([A-Z][\w&.' ]{0,40}?)\s+[\-\u2013\u2014|\u00b7\u2022]\s+\S", lines[1])
         if m:
             company = m.group(1).strip()
+        elif title == clip_text(lines[0], 120) and _looks_like_company_line(lines[1]):
+            company = lines[1]
     if not company:
         # "at Acme" / "Join Acme" - only a capitalised name, never "join our team"
         m = re.search(
