@@ -25,18 +25,23 @@ Kavya Vasani -> kavyavasani
 | Semantic match (embeddings + pgvector) | ✅ First version — overall fit, best resume, duplicate postings, similar past jobs |
 | Apply agent (C9) | ✅ First version — fills the job portal in a browser window, section by section; asks for missing answers, "is this correct?" after each section, and permission before it submits |
 | Graph RAG: Neo4j (C4) | ✅ Ready — used when `NEO4J_URI` is set (`python -m scripts.setup_neo4j`), in-memory skill graph otherwise; learns from saved job postings |
+| Image recognition (C3) | ✅ Working — portable Tesseract 5.4 inside the project (`tools/tesseract`, found automatically); job postings from screenshots, resumes from photos and scanned PDFs |
+| Email sorting with the LLM (C7 + C2) | ✅ Rules first, the configured LLM decides when the rules are unsure (`EMAIL_CLASSIFIER`) |
+| Claude API (C2) | ✅ Optional provider `claude` (the model named in the proposal), next to Ollama / Groq / Gemini |
+| Demo test website (C8) | ✅ `http://127.0.0.1:8000/demo-site/` — made-up company with a test login for demo step 7 |
+| Demo check | ✅ `python -m scripts.demo_check` checks every component on this computer before the demo |
 
 ## Components
 
 | ID | Component | Where | Technology (first version) |
 |---|---|---|---|
 | C1 | Text recognition | `backend/text_recognition` | Skill dictionary + regex, PDF/DOCX/TXT readers, job link reader (httpx + BeautifulSoup; Workday, Greenhouse, Lever, Ashby and SmartRecruiters links read from their public JSON feeds) |
-| C2 | Text generation | `backend/text_generation` | **Free LLMs**: Ollama (local, default), Groq or Gemini free tier; offline template fallback |
-| C3 | Image recognition | `backend/image_recognition` | Tesseract OCR (pytesseract + Pillow) |
+| C2 | Text generation | `backend/text_generation` | **Free LLMs**: Ollama (local, default), Groq or Gemini free tier; Claude API (optional); offline template fallback |
+| C3 | Image recognition | `backend/image_recognition` | Tesseract OCR 5 (pytesseract + Pillow), portable copy in `tools/tesseract` |
 | C4 | Graph RAG | `backend/graph_rag` | Neo4j when configured, in-memory skill graph otherwise; learns skills asked together from saved postings |
 | C5 | Data store | `backend/storage` | PostgreSQL (`DATABASE_URL`), local JSON file fallback |
 | — | Semantic match | `backend/semantic_match` | fastembed `bge-small-en-v1.5` (free, offline) + pgvector, in-app search fallback |
-| C7 | Job tracker agent | `backend/job_tracker` | Rule-based email classifier, read-only IMAP mailbox checked on a schedule |
+| C7 | Job tracker agent | `backend/job_tracker` | Rules + LLM email sorting, read-only IMAP mailbox checked on a schedule |
 | C8 | Credential manager | `backend/credential_manager` | Fernet-encrypted logins, local key file only |
 | C9 | Apply agent | `backend/apply_agent` | Playwright in a visible Chrome / Edge window; rule-based field matching, free LLM only for long written questions |
 | — | Profile form | `backend/profile` | Builds a resume when the user has none |
@@ -64,10 +69,14 @@ The default is **Ollama** (free, runs on the laptop, no key):
 2. `ollama pull llama3.2`
 3. Keep `LLM_PROVIDER=ollama` in `.env`
 
-Other free options — set `LLM_PROVIDER` in `.env`:
+Other options — set `LLM_PROVIDER` in `.env`:
 - `groq` + `GROQ_API_KEY` (free key at https://console.groq.com/keys)
 - `gemini` + `GEMINI_API_KEY` (free key at https://aistudio.google.com/apikey)
+- `claude` + `ANTHROPIC_API_KEY` — the Claude API from Anthropic, the model named in our proposal
+  (paid per use; `ANTHROPIC_MODEL`, default `claude-haiku-5-5`)
 - `stub` — no AI, template only (used by the tests)
+
+The Tailor screen also has a button per provider (Default / Ollama / Groq / Gemini / Claude / Offline).
 
 If the chosen LLM is not reachable, the app falls back to the offline template so the demo never breaks (`LLM_FALLBACK_TO_STUB=true`). Changing the model is demo step 8: edit `configuration/settings.py` / `.env`.
 
@@ -111,6 +120,18 @@ is opened read-only, so nothing is marked as read, moved or deleted.
   still open. A job that is not in the tracker yet is added with the title from the subject.
 - Only the subject, sender, time and a link that opens the email (Gmail) are saved, never the email body (risk R9).
 - `GET /tracker/state` shows when the mailbox was last checked and what was found.
+
+**How an email is sorted (C7 + C2).** The rules decide first (fast, on the laptop). When they are not sure — job
+words but no clear status, or an unknown sender — the LLM from the settings file reads the subject, the sender and a
+short part of the email and answers in JSON (`is_job`, `status`). If the model is offline, the rules' answer is kept.
+An email with no job words at all is never sent to the model. Set in `.env`:
+
+- `EMAIL_CLASSIFIER=hybrid` (default) — rules, then the LLM when unsure
+- `EMAIL_CLASSIFIER=llm` — the LLM for every email with a job signal
+- `EMAIL_CLASSIFIER=rules` — no AI, nothing leaves the laptop
+- `EMAIL_LLM_MAX_PER_CHECK=20` — at most this many model calls per mailbox check
+
+The job's page shows "Sorted by AI (ollama:llama3.2)" next to an email the model sorted.
 
 ### Skill graph setup (C4, Neo4j)
 
@@ -216,8 +237,56 @@ other than the resume and cover letter — the review tells you to do these in t
 
 ### OCR setup (C3)
 
-Install Tesseract for Windows from https://github.com/UB-Mannheim/tesseract/wiki and, if it is not on PATH, set
-`TESSERACT_CMD=C:\Program Files\Tesseract-OCR\tesseract.exe` in `.env`.
+Tesseract lives **inside the project** in `tools/tesseract/` (git-ignored, ~130 MB), so nothing is installed on the
+C: drive. `configuration/settings.py` finds `tools/tesseract/tesseract.exe` by itself.
+
+```powershell
+python -m scripts.setup_tesseract
+```
+
+The script uses, in this order: `tools/_downloads/tesseract-5.4.0-win64-portable.zip` (copy it from a team member),
+the official UB-Mannheim installer unpacked with 7-Zip, or the same installer run silently into `tools/tesseract`.
+To use a Tesseract installed somewhere else, set `TESSERACT_CMD` in `.env`. `GET /api/health` shows
+`"ocr": "tesseract 5.4.0... (tools/tesseract)"`.
+
+What C3 reads:
+
+- **Job posting screenshot or photo** — Tailor step 2 → Screenshot (`POST /postings/image`). The menu bar of the job
+  site is skipped and the company is read from its own line under the title. Try
+  `data/postings/sample_posting_screenshot.png` (demo step 3).
+- **Resume photo or scanned PDF** — the resume picker accepts PNG / JPG / WEBP, and a PDF without a text layer is
+  read page by page with OCR (`POST /resumes/upload`).
+
+OCR runs once with layout mode 6 (one block of text) and again with mode 3 (automatic layout) only when little was
+read; words with very low confidence (borders, icons) are dropped. `OCR_LANGUAGES=eng` (add e.g. `+fra` if that
+`.traineddata` file is in `tools/tesseract/tessdata`).
+
+### Demo test website (C8 + C9)
+
+The backend serves a made-up company site for demo step 7 — **Maple Software Careers** (not a real company; nothing
+leaves the laptop):
+
+- Posting: `http://127.0.0.1:8000/demo-site/` (paste it in Tailor step 2 → Link; it is read from the file, while
+  every other local address is still refused)
+- Test login: **demo@maplesoftware.test** / **IrishDemo-2026**
+
+In **Logins**, add company `Maple Software`, site `http://127.0.0.1:8000/demo-site/`, the test login and tick
+*permission to apply*. On the Tailor screen, step 5 → pick the **Maple Software** login chip → **Open job portal to apply**: the agent
+opens the site, signs in
+with the saved login, fills both form pages, asks before it submits, and the job appears in the Tracker.
+
+### Check everything before the demo
+
+With the backend running, in a second terminal:
+
+```powershell
+python -m scripts.demo_check
+```
+
+It goes through the demo once through the API — screenshot (C3), link (C1), match and graph (C1 + C4), tailored resume
+(C2), save to history, tracker email (C7) — prints **OK / WARN / FAIL** for each step and deletes what it created.
+WARN means a fallback is in use (for example the in-memory graph because Neo4j is not started, or the offline template
+because Ollama is not running).
 
 ## Run the frontend
 
@@ -263,6 +332,9 @@ python -m configuration.google_cloud_upload history\Company\my_resume.pdf
 python -m configuration.google_cloud_delete all
 python -m scripts.export_neo4j_seed                      # writes database/neo4j_seed.cypher
 python -m scripts.setup_postgres --migrate               # PostgreSQL database + tables + copy JSON data
+python -m scripts.setup_tesseract                        # Tesseract OCR into tools/tesseract (C3)
+python -m scripts.demo_check                             # check every component before the demo
+python -m scripts.make_demo_screenshot                   # redraw data/postings/sample_posting_screenshot.png
 ```
 
 ## Tests
@@ -271,6 +343,7 @@ python -m scripts.setup_postgres --migrate               # PostgreSQL database +
 python -m pytest testing/unit_tests -q
 ```
 
+137 tests (latest run: [testing/text/test_results_2026-12-04.md](testing/text/test_results_2026-12-04.md)).
 Tests use a temporary data folder and the offline `stub` LLM, so they never touch your real data or need a model.
 The apply agent tests run a real, invisible browser against a fake Workday-style site in
 `testing/unit_tests/fake_portal/` (skipped when no browser is installed).
@@ -288,12 +361,14 @@ Irish/
                      platforms/web | android | ios (platform-only files and overrides)
   backend/           main.py, api/, text_recognition/ (C1), text_generation/ (C2),
                      image_recognition/ (C3), graph_rag/ (C4), storage/ (C5),
-                     job_tracker/ (C7), credential_manager/ (C8), apply_agent/ (C9), profile/
+                     job_tracker/ (C7), credential_manager/ (C8), apply_agent/ (C9), profile/,
+                     demo_site/ (test website for the demo)
   testing/           photo/  video/  text/  unit_tests/
   history/           saved resumes (local only, git-ignored)
   database/          postgres_schema.sql (C5) and neo4j_seed.cypher (C4)
-  scripts/           utilities
-  data/              sample resumes and job postings
+  scripts/           utilities (setup_tesseract, demo_check, setup_neo4j, setup_postgres ...)
+  data/              sample resumes, job postings and the posting screenshot
+  tools/             portable Tesseract OCR (git-ignored, python -m scripts.setup_tesseract)
 ```
 
 ## Security notes
@@ -303,7 +378,8 @@ Irish/
 - The app never opens a site or applies without the user's permission for that site.
 - The apply agent never presses Submit, accepts terms or creates an account without the user; passwords are never
   sent to the AI model and never shown in the app.
-- The mailbox is opened read-only; only subject, sender, time and link are saved (R9).
+- The mailbox is opened read-only; only subject, sender, time and link are saved (R9). Emails with no job words are
+  never sent to an AI model; `EMAIL_CLASSIFIER=rules` keeps every email on the laptop.
 - Job links to private/local network addresses are refused.
 
 > Local setup: backend (uvicorn) and frontend (Expo web / Expo Go) run instructions were tested on Windows.
