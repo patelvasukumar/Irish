@@ -127,4 +127,26 @@ def health():
         "graph": get_graph().backend_name,
         "database": "postgresql" if settings.database_url else "local json (temporary)",
         "ocr": ocr,
+        "email_sorting": _email_sorting(llm.describe()),
+        "mailbox": "connected" if settings.imap_user and settings.imap_password else "not set up (test emails only)",
+        "embeddings": _embeddings_state(),
     }
+
+
+def _email_sorting(llm: dict) -> str:
+    """C7: how job emails are sorted (rules only, or rules + the LLM)."""
+    mode = settings.email_classifier
+    if mode == "rules" or llm["provider"] == "stub":
+        return "rules"
+    return f"{mode} (rules + {llm['provider']}:{llm['model']})"
+
+
+def _embeddings_state() -> str:
+    """Semantic match: on / off, without loading the model."""
+    import importlib.util
+
+    if not settings.embeddings_enabled:
+        return "off"
+    if importlib.util.find_spec("fastembed") is None:
+        return "off (fastembed not installed)"
+    return f"on ({settings.embedding_model})"

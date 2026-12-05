@@ -99,6 +99,9 @@ function SettingsForm() {
           <Status label="C3 Image recognition" value={health.ocr} warn={health.ocr === 'not installed'} />
           <Status label="C4 Skill graph" value={health.graph} />
           <Status label="C5 Database" value={health.database} />
+          {health.email_sorting ? <Status label="C7 Email sorting" value={health.email_sorting} /> : null}
+          {health.mailbox ? <Status label="C7 Mailbox" value={health.mailbox} /> : null}
+          {health.embeddings ? <Status label="Semantic match" value={health.embeddings} /> : null}
           <Muted>Change the AI model in configuration/settings.py or the .env file, then restart the backend.</Muted>
         </Card>
       )}

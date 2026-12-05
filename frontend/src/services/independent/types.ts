@@ -512,4 +512,7 @@ export interface Health {
   graph: string;
   database: string;
   ocr: string;
+  email_sorting?: string;
+  mailbox?: string;
+  embeddings?: string;
 }
