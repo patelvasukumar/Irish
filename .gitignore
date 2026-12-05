@@ -33,6 +33,7 @@ Thumbs.db
 .idea/
 
 # AI assistant files (kept locally, never uploaded)
+Claude outputs/
 .claude/
 CLAUDE.md
 CLAUDE.local.md
