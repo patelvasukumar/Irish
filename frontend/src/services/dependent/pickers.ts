@@ -9,6 +9,10 @@ const RESUME_TYPES = [
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   'text/plain',
   'text/markdown',
+  // A photo or scan of a resume is read with OCR on the backend (C3)
+  'image/png',
+  'image/jpeg',
+  'image/webp',
 ];
 
 export async function pickResumeFile(): Promise<PickedFile | null> {
