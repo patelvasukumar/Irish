@@ -239,6 +239,8 @@ export interface TrackerEmail {
   link: string | null;
   received_at: string;
   detected_status: JobStatus | null;
+  /** 'rules' or the AI model that sorted the email, e.g. 'ollama:llama3.2' (C7 + C2) */
+  classified_by?: string;
 }
 
 export interface Job {
@@ -308,6 +310,7 @@ export interface EmailResult {
   status_changed?: boolean;
   skipped?: string;
   reason?: string;
+  classified_by?: string;
 }
 
 export interface Credential {

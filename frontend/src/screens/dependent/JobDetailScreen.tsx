@@ -148,6 +148,7 @@ export default function JobDetailScreen() {
                 </Muted>
                 <Row gap={spacing.sm}>
                   {e.detected_status ? <StatusBadge status={e.detected_status} /> : null}
+                  {e.classified_by && e.classified_by !== 'rules' ? <Muted>Sorted by AI ({e.classified_by})</Muted> : null}
                   {e.link ? <Button title="Open email" variant="ghost" small icon="open-outline" onPress={() => Linking.openURL(e.link!)} /> : null}
                   <Button title="Wrong job?" variant="ghost" small icon="swap-horizontal" onPress={() => setMoveEmail(e)} />
                 </Row>
