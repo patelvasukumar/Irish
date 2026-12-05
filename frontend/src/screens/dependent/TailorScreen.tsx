@@ -74,6 +74,7 @@ const PROVIDERS: { value: LlmProvider | 'default'; label: string }[] = [
   { value: 'ollama', label: 'Ollama' },
   { value: 'groq', label: 'Groq' },
   { value: 'gemini', label: 'Gemini' },
+  { value: 'claude', label: 'Claude' },
   { value: 'stub', label: 'Offline' },
 ];
 

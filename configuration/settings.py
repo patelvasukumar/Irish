@@ -48,7 +48,7 @@ class Settings:
     )
 
     # ---- C2 Text generation (free LLMs first) ----------------------------
-    # One of: ollama | groq | gemini | stub
+    # One of: ollama | groq | gemini | claude | stub
     llm_provider: str = _env("LLM_PROVIDER", "ollama").lower()
     llm_temperature: float = float(_env("LLM_TEMPERATURE", "0.3"))
     llm_timeout_seconds: float = float(_env("LLM_TIMEOUT_SECONDS", "120"))
@@ -68,6 +68,12 @@ class Settings:
     gemini_url: str = _env("GEMINI_URL", "https://generativelanguage.googleapis.com/v1beta")
     gemini_api_key: str = _env("GEMINI_API_KEY")
     gemini_model: str = _env("GEMINI_MODEL", "gemini-2.0-flash")
+
+    # Claude API from Anthropic - hosted, paid per use (https://docs.claude.com)
+    anthropic_url: str = _env("ANTHROPIC_URL", "https://api.anthropic.com/v1")
+    anthropic_api_key: str = _env("ANTHROPIC_API_KEY")
+    anthropic_model: str = _env("ANTHROPIC_MODEL", "claude-haiku-5-5")
+    anthropic_max_tokens: int = int(_env("ANTHROPIC_MAX_TOKENS", "4096"))
 
     # ---- C3 Image recognition --------------------------------------------
     # Full path to tesseract.exe. Empty = the portable copy in tools/tesseract/

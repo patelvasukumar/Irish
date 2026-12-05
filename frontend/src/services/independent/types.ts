@@ -3,7 +3,7 @@
 export type JobStatus = 'Applied' | 'Interview in progress' | 'Rejected' | 'Successful';
 export const JOB_STATUSES: JobStatus[] = ['Applied', 'Interview in progress', 'Rejected', 'Successful'];
 
-export type LlmProvider = 'ollama' | 'groq' | 'gemini' | 'stub';
+export type LlmProvider = 'ollama' | 'groq' | 'gemini' | 'claude' | 'stub';
 
 export interface Location {
   city: string | null;
