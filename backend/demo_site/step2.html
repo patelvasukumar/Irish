@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Application Questions - Maple Software Careers</title>
+<link rel="stylesheet" href="demo.css"></head>
+<body>
+  <script>if (!sessionStorage.getItem('signedIn')) location.href = 'signin.html';</script>
+  <div class="banner">Irish demo test site - Maple Software is not a real company. Nothing you send here leaves this computer.</div>
+  <div class="topbar">Maple Software <small>Careers</small></div>
+  <div class="page">
+  <h2>Application Questions</h2>
+  <fieldset>
+    <legend>Are you legally authorized to work in Canada?*</legend>
+    <input type="radio" name="auth" id="auth-yes" value="yes"><label class="inline" for="auth-yes">Yes</label>
+    <input type="radio" name="auth" id="auth-no" value="no"><label class="inline" for="auth-no">No</label>
+  </fieldset>
+  <div><label for="why">Why do you want to work at Maple Software?*</label><textarea id="why" required></textarea></div>
+  <div><label for="cv">Resume/CV*</label><input id="cv" type="file" accept=".pdf,.docx" required></div>
+  <div><label for="pref">Preferred Name</label><input id="pref" type="text"></div>
+  <div><label><input type="checkbox" id="agree" required> I agree to the privacy policy*</label></div>
+  <div id="errors" role="alert"></div>
+  <button data-automation-id="bottom-navigation-next-button" id="next">Next</button>
+  </div>
+  <script>
+    document.getElementById('next').addEventListener('click', () => {
+      const missing = [];
+      if (!document.querySelector('input[name=auth]:checked')) missing.push('auth');
+      if (!document.getElementById('why').value) missing.push('why');
+      if (!document.getElementById('cv').files.length) missing.push('cv');
+      if (!document.getElementById('agree').checked) missing.push('agree');
+      if (missing.length) { document.getElementById('errors').textContent = 'Please fill in: ' + missing.join(', '); return; }
+      sessionStorage.setItem('cv', document.getElementById('cv').files[0].name);
+      location.href = 'review.html';
+    });
+  </script>
+</body></html>

@@ -1,0 +1,26 @@
+/* Irish demo test site - a made-up company used in the class demo (C8 sign-in, C9 apply agent). */
+* { box-sizing: border-box; }
+body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; background: #f4f6f9; color: #1f2937; }
+.banner { background: #fff4cc; color: #6b4e00; text-align: center; padding: 8px 12px; font-size: 14px; border-bottom: 1px solid #f0d78c; }
+.topbar { background: #14532d; color: #fff; padding: 14px 32px; font-size: 20px; font-weight: 600; }
+.topbar small { font-weight: 400; opacity: .8; margin-left: 10px; }
+main, .page { max-width: 780px; margin: 28px auto; background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 28px 36px; }
+h1 { margin: 0 0 6px; font-size: 30px; }
+h2 { margin-top: 0; }
+.meta { color: #4b5563; margin: 0 0 18px; }
+label { display: block; font-weight: 600; margin: 14px 0 4px; }
+fieldset label, label.inline { display: inline; font-weight: 400; margin: 0 14px 0 4px; }
+input[type=text], input[type=email], input[type=tel], input[type=password], select, textarea, button[aria-haspopup] {
+  width: 100%; padding: 9px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 15px; background: #fff; text-align: left;
+}
+textarea { min-height: 90px; }
+fieldset { border: 1px solid #e5e7eb; border-radius: 8px; margin-top: 14px; }
+.btn, button[data-automation-id], button[type=submit] {
+  display: inline-block; margin-top: 22px; background: #15803d; color: #fff; border: 0; border-radius: 8px;
+  padding: 11px 22px; font-size: 16px; text-decoration: none; cursor: pointer;
+}
+ul[role=listbox] { display: none; border: 1px solid #94a3b8; list-style: none; padding: 4px; margin: 2px 0 0; border-radius: 8px; }
+ul[role=listbox].open { display: block; }
+li[role=option] { padding: 6px; cursor: pointer; }
+li[role=option]:hover { background: #ecfdf5; }
+[role=alert] { color: #b91c1c; margin-top: 12px; }
