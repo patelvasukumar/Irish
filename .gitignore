@@ -11,6 +11,9 @@ data/embedding_model/
 history/*
 !history/.gitkeep
 
+# Portable tools kept inside the project, never uploaded (python -m scripts.setup_tesseract)
+tools/
+
 # Python
 __pycache__/
 *.py[cod]

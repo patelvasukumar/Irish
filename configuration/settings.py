@@ -25,6 +25,19 @@ def _env(name: str, default: str = "") -> str:
     return os.getenv(name, default).strip()
 
 
+# Portable Tesseract kept inside the project (python -m scripts.setup_tesseract),
+# so nothing has to be installed on the C: drive.
+BUNDLED_TESSERACT_DIR = ROOT_DIR / "tools" / "tesseract"
+
+
+def _default_tesseract_cmd() -> str:
+    """TESSERACT_CMD from .env, else the copy in tools/tesseract/, else '' (tesseract on PATH)."""
+    for exe in (BUNDLED_TESSERACT_DIR / "tesseract.exe", BUNDLED_TESSERACT_DIR / "tesseract"):
+        if exe.is_file():
+            return str(exe)
+    return ""
+
+
 @dataclass(frozen=True)
 class Settings:
     # ---- App -------------------------------------------------------------
@@ -57,8 +70,11 @@ class Settings:
     gemini_model: str = _env("GEMINI_MODEL", "gemini-2.0-flash")
 
     # ---- C3 Image recognition --------------------------------------------
-    # Full path to tesseract.exe on Windows if it is not on PATH.
-    tesseract_cmd: str = _env("TESSERACT_CMD")
+    # Full path to tesseract.exe. Empty = the portable copy in tools/tesseract/
+    # (if it is there), otherwise tesseract on PATH.
+    tesseract_cmd: str = _env("TESSERACT_CMD") or _default_tesseract_cmd()
+    # Language(s) for OCR, e.g. "eng" or "eng+fra" (the .traineddata files must be in tessdata/).
+    ocr_languages: str = _env("OCR_LANGUAGES", "eng")
 
     # ---- C4 Graph RAG (Neo4j) - empty = in-memory skill graph ---------------
     neo4j_uri: str = _env("NEO4J_URI")

@@ -1,26 +1,76 @@
 """
-C3 - Image recognition: read the text of a job posting from a screenshot/photo.
+C3 - Image recognition: read the text of a job posting (or a scanned resume)
+from a screenshot or photo.
 
-Uses Tesseract OCR (free). Install on Windows from
-https://github.com/UB-Mannheim/tesseract/wiki and set TESSERACT_CMD in .env
-if tesseract.exe is not on PATH.
+Uses Tesseract OCR 5 (free, runs on the laptop). The portable copy in
+tools/tesseract/ is used automatically (python -m scripts.setup_tesseract);
+otherwise set TESSERACT_CMD in .env, or put tesseract on PATH.
 """
 from __future__ import annotations
 
 import io
+import os
+from pathlib import Path
 
 SUPPORTED_IMAGES = (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff")
+
+# Page segmentation modes tried in order: 6 = one block of text (screenshots of a
+# posting), 3 = automatic layout (photos, two-column pages). The result with the
+# most confident words wins.
+PSM_ORDER = (6, 3)
+MIN_WORDS_FOR_FIRST_TRY = 40
+MIN_WORD_CONFIDENCE = 30.0  # words below this are noise (borders, icons, shadows)
 
 
 class OCRUnavailable(Exception):
     pass
 
 
+def tessdata_dir_for(tesseract_cmd: str) -> str | None:
+    """tools/tesseract/tesseract.exe -> tools/tesseract/tessdata (portable copy)."""
+    if not tesseract_cmd:
+        return None
+    candidate = Path(tesseract_cmd).resolve().parent / "tessdata"
+    return str(candidate) if candidate.is_dir() else None
+
+
+def configure(tesseract_cmd: str = ""):
+    """Point pytesseract at the chosen tesseract and its language files."""
+    try:
+        import pytesseract
+    except ImportError as exc:
+        raise OCRUnavailable("Install pillow and pytesseract (pip install -r requirements.txt).") from exc
+    # Always set it: an empty value means "tesseract on PATH", not "whatever was used last time".
+    pytesseract.pytesseract.tesseract_cmd = tesseract_cmd or "tesseract"
+    if tesseract_cmd:
+        tessdata = tessdata_dir_for(tesseract_cmd)
+        if tessdata and not os.environ.get("TESSDATA_PREFIX"):
+            os.environ["TESSDATA_PREFIX"] = tessdata
+    return pytesseract
+
+
+def tesseract_version(tesseract_cmd: str = "") -> str | None:
+    """'5.4.0...' or None when tesseract cannot be run."""
+    try:
+        pytesseract = configure(tesseract_cmd)
+        return str(pytesseract.get_tesseract_version()).splitlines()[0]
+    except Exception:  # noqa: BLE001 - not installed, wrong path, broken install
+        return None
+
+
 def preprocess(image):
-    """Grayscale + upscale small screenshots + light threshold for better OCR."""
+    """Grayscale + upscale small screenshots + light contrast for better OCR."""
     from PIL import ImageOps
 
-    img = ImageOps.exif_transpose(image).convert("L")
+    img = ImageOps.exif_transpose(image)
+    if img.mode in ("RGBA", "LA", "P"):
+        # Transparent screenshots: put them on white, or the text can disappear.
+        from PIL import Image
+
+        rgba = img.convert("RGBA")
+        background = Image.new("RGBA", rgba.size, (255, 255, 255, 255))
+        img = Image.alpha_composite(background, rgba)
+    img = img.convert("L")
     if img.width < 1400:
         scale = 1400 / img.width
         img = img.resize((int(img.width * scale), int(img.height * scale)))
@@ -28,33 +78,113 @@ def preprocess(image):
     return img
 
 
-def image_to_text(data: bytes, tesseract_cmd: str = "") -> dict:
+def words_to_text(data: dict, min_conf: float = MIN_WORD_CONFIDENCE) -> tuple[str, float | None, int]:
+    """
+    Rebuild the lines of text from pytesseract.image_to_data output.
+    Returns (text, mean confidence of the kept words, number of kept words).
+    """
+    lines: dict[tuple, list[str]] = {}
+    order: list[tuple] = []
+    confs: list[float] = []
+    for i, word in enumerate(data.get("text", [])):
+        word = (word or "").strip()
+        try:
+            conf = float(data["conf"][i])
+        except (KeyError, IndexError, TypeError, ValueError):
+            conf = -1.0
+        if not word or conf < min_conf:
+            continue
+        key = (data["block_num"][i], data["par_num"][i], data["line_num"][i])
+        if key not in lines:
+            lines[key] = []
+            order.append(key)
+        lines[key].append(word)
+        confs.append(conf)
+    text_lines: list[str] = []
+    last_block = None
+    for key in order:
+        if last_block is not None and key[0] != last_block:
+            text_lines.append("")  # blank line between blocks keeps the posting's sections apart
+        text_lines.append(" ".join(lines[key]))
+        last_block = key[0]
+    mean = round(sum(confs) / len(confs), 1) if confs else None
+    return "\n".join(text_lines).strip(), mean, len(confs)
+
+
+def _ocr_once(pytesseract, image, psm: int, languages: str) -> dict:
+    data = pytesseract.image_to_data(
+        image, lang=languages, config=f"--psm {psm}", output_type=pytesseract.Output.DICT
+    )
+    text, confidence, words = words_to_text(data)
+    return {"text": text, "confidence": confidence, "words": words, "psm": psm}
+
+
+def open_image(data: bytes):
     try:
-        import pytesseract
         from PIL import Image, UnidentifiedImageError
     except ImportError as exc:
-        raise OCRUnavailable("Install pillow and pytesseract (pip install -r requirements.txt).") from exc
-
-    if tesseract_cmd:
-        pytesseract.pytesseract.tesseract_cmd = tesseract_cmd
+        raise OCRUnavailable("Install pillow (pip install -r requirements.txt).") from exc
     try:
         image = Image.open(io.BytesIO(data))
-    except UnidentifiedImageError as exc:
+        image.load()
+    except (UnidentifiedImageError, OSError) as exc:
         raise ValueError("The file is not a readable image.") from exc
+    return image
 
+
+def read_image(image, tesseract_cmd: str = "", languages: str = "eng") -> dict:
+    """OCR an already opened PIL image. Tries PSM 6, then PSM 3 if little was read."""
+    pytesseract = configure(tesseract_cmd)
+    processed = preprocess(image)
+    best: dict | None = None
     try:
-        processed = preprocess(image)
-        text = pytesseract.image_to_string(processed, config="--psm 6")
-        data_conf = pytesseract.image_to_data(processed, output_type=pytesseract.Output.DICT)
+        for psm in PSM_ORDER:
+            result = _ocr_once(pytesseract, processed, psm, languages)
+            score = result["words"] * (result["confidence"] or 0)
+            if best is None or score > best["words"] * (best["confidence"] or 0):
+                best = result
+            if result["words"] >= MIN_WORDS_FOR_FIRST_TRY:
+                break
     except pytesseract.TesseractNotFoundError as exc:
         raise OCRUnavailable(
-            "Tesseract OCR is not installed. Install it and set TESSERACT_CMD in .env."
+            "Tesseract OCR is not installed. Run: python -m scripts.setup_tesseract "
+            "(installs it inside the Irish folder), or set TESSERACT_CMD in .env."
         ) from exc
+    except pytesseract.TesseractError as exc:
+        raise OCRUnavailable(f"Tesseract could not read the image: {exc}") from exc
+    assert best is not None
+    return {**best, "width": image.width, "height": image.height}
 
-    confs = [float(c) for c in data_conf.get("conf", []) if str(c) not in ("-1", "")]
+
+def image_to_text(data: bytes, tesseract_cmd: str = "", languages: str = "eng") -> dict:
+    """Image bytes -> {'text', 'confidence', 'words', 'psm', 'width', 'height'}."""
+    return read_image(open_image(data), tesseract_cmd, languages)
+
+
+def pdf_images_to_text(pdf_data: bytes, tesseract_cmd: str = "", languages: str = "eng",
+                       max_pages: int = 5) -> dict:
+    """
+    Scanned PDF (each page is a picture) -> text, by OCR of the page images.
+    Used when a resume PDF has no text layer.
+    """
+    from pypdf import PdfReader
+
+    reader = PdfReader(io.BytesIO(pdf_data))
+    texts, confs = [], []
+    for page in list(reader.pages)[:max_pages]:
+        images = sorted(page.images, key=lambda im: len(im.data), reverse=True)
+        if not images:
+            continue
+        try:
+            result = image_to_text(images[0].data, tesseract_cmd, languages)  # biggest image = the page scan
+        except ValueError:
+            continue
+        if result["text"]:
+            texts.append(result["text"])
+            if result["confidence"] is not None:
+                confs.append(result["confidence"])
     return {
-        "text": text.strip(),
+        "text": "\n\n".join(texts).strip(),
         "confidence": round(sum(confs) / len(confs), 1) if confs else None,
-        "width": image.width,
-        "height": image.height,
+        "pages": len(texts),
     }
