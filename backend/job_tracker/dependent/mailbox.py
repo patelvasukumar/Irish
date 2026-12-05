@@ -89,6 +89,7 @@ def check_mailbox(days: int = 14, limit: int = 100) -> dict:
         raise RuntimeError("Mailbox not configured. Set IMAP_HOST, IMAP_USER and IMAP_PASSWORD in .env.")
     since = (datetime.now() - timedelta(days=days)).strftime("%d-%b-%Y")
     results = []
+    llm_budget = settings.email_llm_max_per_check
     try:
         with imaplib.IMAP4_SSL(settings.imap_host) as imap:
             imap.login(settings.imap_user, settings.imap_password)
@@ -110,7 +111,10 @@ def check_mailbox(days: int = 14, limit: int = 100) -> dict:
                     received_at=received,
                     link=email_link(settings.imap_host, message_id),
                     message_id=message_id,
+                    use_llm=llm_budget > 0,
                 )
+                if res.get("llm_tried"):
+                    llm_budget -= 1
                 if res.get("is_job") and not res.get("skipped"):
                     results.append(res)
     except Exception as exc:

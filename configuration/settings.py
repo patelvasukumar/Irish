@@ -113,6 +113,10 @@ class Settings:
     imap_folder: str = _env("IMAP_FOLDER", "INBOX")
     # The agent checks the mailbox by itself this often (minutes); 0 = only with the "Check mailbox" button.
     mailbox_check_minutes: int = int(_env("MAILBOX_CHECK_MINUTES", "30"))
+    # How the agent sorts job emails: hybrid (rules, then the LLM when unsure) | llm | rules (no AI).
+    email_classifier: str = _env("EMAIL_CLASSIFIER", "hybrid").lower()
+    # At most this many emails per mailbox check are sent to the LLM (keeps a check quick).
+    email_llm_max_per_check: int = int(_env("EMAIL_LLM_MAX_PER_CHECK", "20"))
 
     # Follow-up reminders: remind after this many days with no reply, at most this many times.
     follow_up_after_days: int = int(_env("FOLLOW_UP_AFTER_DAYS", "7"))

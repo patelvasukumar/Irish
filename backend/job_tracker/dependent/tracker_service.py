@@ -8,9 +8,9 @@ import json
 import zipfile
 from datetime import datetime, timezone
 
+from backend.job_tracker.dependent.email_sorter import sort_email  # C7 + C2
 from backend.job_tracker.independent.email_classifier import (
     JobStatus,
-    classify_email,
     guess_company_from_sender,
     same_company,
     should_auto_update,
@@ -158,15 +158,15 @@ def _match_job(company: str | None, subject: str, snippet: str = "", title: str 
 
 
 def ingest_email(subject: str, sender: str, snippet: str = "", received_at: str | None = None,
-                 link: str | None = None, message_id: str | None = None) -> dict:
-    """Classify one email; link it to a job (create the job if needed); update status."""
+                 link: str | None = None, message_id: str | None = None, use_llm: bool = True) -> dict:
+    """Classify one email (rules + LLM when unsure); link it to a job (create the job if needed); update status."""
     if not get_state().get("enabled", True):
         return {"is_job": False, "skipped": "tracker is stopped"}
     store = get_store()
     if message_id and store.all(EMAILS, where=lambda e: e.get("message_id") == message_id):
         return {"is_job": True, "skipped": "already processed"}
 
-    result = classify_email(subject, sender, snippet)
+    result = sort_email(subject, sender, snippet, use_llm=use_llm)
     if not result["is_job"]:
         return {**result, "status": None}
 
@@ -186,6 +186,7 @@ def ingest_email(subject: str, sender: str, snippet: str = "", received_at: str 
         "job_id": job["id"], "subject": subject, "sender": sender, "link": link,
         "message_id": message_id, "received_at": received_at or _now(),
         "detected_status": result["status"].value if result["status"] else None,
+        "classified_by": result.get("classified_by", "rules"),
     })
     status_changed = False
     if result["status"] and not created and should_auto_update(job.get("status"), result["status"]):
@@ -196,6 +197,9 @@ def ingest_email(subject: str, sender: str, snippet: str = "", received_at: str 
         "is_job": True,
         "status": result["status"].value if result["status"] else None,
         "confidence": result["confidence"],
+        "reason": result.get("reason"),
+        "classified_by": result.get("classified_by", "rules"),
+        "llm_tried": result.get("llm_tried", False),
         "job_id": job["id"],
         "job_created": created,
         "status_changed": status_changed,
