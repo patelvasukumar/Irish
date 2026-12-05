@@ -28,5 +28,5 @@ neo4j>=5.20
 # Tests
 pytest>=8.0
 
-# Optional - installed when we set up the databases / cloud
-# google-cloud-storage>=2.18
+# Google Cloud copy of saved resumes (used when GCS_BUCKET is set)
+google-cloud-storage>=2.18
