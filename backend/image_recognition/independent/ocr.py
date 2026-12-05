@@ -43,8 +43,10 @@ def configure(tesseract_cmd: str = ""):
     # Always set it: an empty value means "tesseract on PATH", not "whatever was used last time".
     pytesseract.pytesseract.tesseract_cmd = tesseract_cmd or "tesseract"
     if tesseract_cmd:
+        # The tessdata folder next to the chosen tesseract always matches it, so it wins over an old
+        # TESSDATA_PREFIX left behind by another Tesseract install.
         tessdata = tessdata_dir_for(tesseract_cmd)
-        if tessdata and not os.environ.get("TESSDATA_PREFIX"):
+        if tessdata:
             os.environ["TESSDATA_PREFIX"] = tessdata
     return pytesseract
 
