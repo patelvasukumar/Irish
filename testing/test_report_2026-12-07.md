@@ -52,3 +52,9 @@
 **Workaround:** `GROQ_MODEL=openai/gpt-oss-20b` in `.env`. After a restart, `/api/health` shows `groq - openai/gpt-oss-20b`. `qwen/qwen3.8-27b` also works.
 
 **To fix (team):** change the default model in `.env.example` and `configuration/settings.py`, so every teammate doesn't hit the same 404.
+
+### 4. Bug #1 (24 Nov): duplicate tracker jobs
+
+**Result:** Verified fixed
+
+On 1 Dec this was still open in the new **Mark as submitted** flow. Retested through `/api/applications/{id}/submit` with two applications for the same posting: the same job is reused, with **1 tracker row**. `submit_application()` now calls `find_job_for_posting()`.
