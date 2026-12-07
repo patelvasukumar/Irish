@@ -58,3 +58,9 @@
 **Result:** Verified fixed
 
 On 1 Dec this was still open in the new **Mark as submitted** flow. Retested through `/api/applications/{id}/submit` with two applications for the same posting: the same job is reused, with **1 tracker row**. `submit_application()` now calls `find_job_for_posting()`.
+
+### 5. Bug #2 (24 Nov): login not checked against the posting
+
+**Result:** Verified fixed
+
+Retested through `/api/applications/{id}/open-portal` with an "Other Company" login on a Maple Software posting: **400** "The saved login is for Other Company, not for this posting (Maple Software). Choose that company's login, or apply by hand."
