@@ -14,7 +14,7 @@ from __future__ import annotations
 import logging
 from functools import lru_cache, wraps
 
-from backend.graph_rag.independent.skill_graph import MIN_TITLE_POSTINGS, SkillGraph, cypher_statements
+from backend.graph_rag.independent.skill_graph import MIN_TITLE_POSTINGS, SkillGraph, cypher_statements, job_key
 from configuration.settings import settings
 
 log = logging.getLogger("irish.graph")
@@ -149,17 +149,33 @@ class Neo4jSkillGraph(SkillGraph):
         except Exception as exc:  # noqa: BLE001
             log.warning("Neo4j could not delete job posting %s (%s).", posting_id, exc)
 
+    def keep_only(self, posting_ids: set[str]) -> int:
+        removed = SkillGraph.keep_only(self, posting_ids)
+        try:
+            rows = self._run("MATCH (p:Posting) WHERE NOT p.id IN $ids DETACH DELETE p RETURN count(p) AS n",
+                             ids=sorted(posting_ids))
+            return rows[0]["n"] if rows else removed
+        except Exception as exc:  # noqa: BLE001
+            log.warning("Neo4j could not remove old job postings (%s).", exc)
+            return removed
+
+
+def _graph_row(posting: dict) -> dict:
+    """A saved job posting as the graph learns it: one row per job (see job_key)."""
+    analysis = posting.get("analysis") or {}
+    return {"id": job_key(posting), "title": posting.get("title"),
+            "skills": analysis.get("skills", []) + analysis.get("optional_skills", [])}
+
 
 def _saved_postings() -> list[dict]:
-    """Every job posting in the data store, as the graph learns it."""
+    """Every job in the data store, once (the newest saved copy of each job)."""
     from backend.storage.dependent.store import POSTINGS, get_store
 
-    rows = []
-    for p in get_store().all(POSTINGS):
-        analysis = p.get("analysis") or {}
-        rows.append({"id": p["id"], "title": p.get("title"),
-                     "skills": analysis.get("skills", []) + analysis.get("optional_skills", [])})
-    return rows
+    rows: dict[str, dict] = {}
+    for p in get_store().all(POSTINGS):  # newest first
+        row = _graph_row(p)
+        rows.setdefault(row["id"], row)
+    return list(rows.values())
 
 
 @lru_cache(maxsize=1)
@@ -172,18 +188,33 @@ def get_graph() -> SkillGraph:
             log.warning("Neo4j unavailable (%s); using in-memory skill graph.", exc)
     graph = graph or SkillGraph()
     try:
-        graph.learn_many(_saved_postings())
+        rows = _saved_postings()
+        graph.learn_many(rows)
+        # Postings learned before one-row-per-job (or deleted since): remove them.
+        removed = graph.keep_only({r["id"] for r in rows})
+        if removed:
+            log.info("Skill graph: removed %s duplicate or deleted job postings.", removed)
     except Exception as exc:  # noqa: BLE001 - the graph still works with the seed data
         log.warning("Could not load saved job postings into the graph (%s).", exc)
     return graph
 
 
 def learn_posting(row: dict) -> None:
-    """Called when a job posting is saved (C1 -> C4)."""
-    analysis = row.get("analysis") or {}
-    get_graph().learn_posting(row["id"], row.get("title"),
-                              analysis.get("skills", []) + analysis.get("optional_skills", []))
+    """Called when a job posting is saved (C1 -> C4). The same job saved again replaces itself."""
+    g = _graph_row(row)
+    get_graph().learn_posting(g["id"], g["title"], g["skills"])
 
 
-def forget_posting(posting_id: str) -> None:
-    get_graph().forget_posting(posting_id)
+def forget_posting(row: dict | str) -> None:
+    """Called when a saved job posting is deleted (pass the row before or after it is deleted)."""
+    from backend.storage.dependent.store import POSTINGS, get_store
+
+    if isinstance(row, str):  # only the id: nothing left to learn from
+        get_graph().forget_posting(row)
+        return
+    key = job_key(row)
+    others = [p for p in get_store().all(POSTINGS) if p["id"] != row["id"] and job_key(p) == key]
+    if others:  # another saved copy of the same job: keep the job, learned from that copy
+        learn_posting(others[0])
+    else:
+        get_graph().forget_posting(key)

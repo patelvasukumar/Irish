@@ -156,6 +156,13 @@ class SkillGraph:
     def forget_posting(self, posting_id: str) -> None:
         self._postings.pop(posting_id, None)
 
+    def keep_only(self, posting_ids: set[str]) -> int:
+        """Forget every learned posting not in posting_ids (old duplicates). Returns how many."""
+        stale = [pid for pid in self._postings if pid not in posting_ids]
+        for pid in stale:
+            self._postings.pop(pid, None)
+        return len(stale)
+
     def asked_together(self, skill: str) -> dict[str, int]:
         """Other skills and in how many job postings they were asked for with this one."""
         key = skill.lower()
@@ -265,3 +272,23 @@ def to_cypher() -> str:
 def cypher_statements() -> list[str]:
     """The seed script as separate statements (the Neo4j driver runs one at a time)."""
     return [line.rstrip(";") for line in to_cypher().splitlines() if line and not line.startswith("//")]
+
+
+def job_key(posting: dict) -> str:
+    """
+    One key per job, so the same job saved twice is learned once.
+
+    Reading the same posting again (a new application, "Change" and read again,
+    or the same job once from its link and once as pasted text) makes a new
+    saved row. Counting each row would make every skill of that one job
+    "asked together in 2 job postings" with every other skill.
+    Same company + title -> same job (as in the tracker); else same link; else the row id.
+    """
+    company = " ".join((posting.get("company") or "").lower().split())
+    title = " ".join((posting.get("title") or "").lower().split())
+    if company and title:
+        return f"job:{company}|{title}"
+    url = (posting.get("url") or "").strip().lower().split("#")[0].rstrip("/")
+    if url:
+        return "url:" + url
+    return str(posting["id"])

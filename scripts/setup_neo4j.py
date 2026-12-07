@@ -34,7 +34,9 @@ def main() -> int:
     print(f"Loaded the seed data ({statements} statements).")
     postings = _saved_postings()
     graph.learn_many(postings)
-    print(f"Added {len(postings)} saved job postings.")
+    removed = graph.keep_only({p["id"] for p in postings})
+    print(f"Added {len(postings)} saved jobs (the same job saved twice counts once); "
+          f"removed {removed} old duplicate or deleted postings.")
     # Keep the Cypher file in step, for loading by hand in Neo4j Browser.
     (ROOT_DIR / "database" / "neo4j_seed.cypher").write_text(to_cypher(), encoding="utf-8")
     for key, value in graph.stats().items():

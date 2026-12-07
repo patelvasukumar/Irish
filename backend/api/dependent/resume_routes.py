@@ -203,10 +203,11 @@ def get_posting(posting_id: str):
 
 @router.delete("/postings/{posting_id}")
 def remove_posting(posting_id: str):
-    if not get_store().delete(POSTINGS, posting_id):
+    row = get_store().get(POSTINGS, posting_id)
+    if not row or not get_store().delete(POSTINGS, posting_id):
         raise HTTPException(404, "job posting not found")
     semantic.remove_row(semantic.POSTING, posting_id)
-    graph_service.forget_posting(posting_id)
+    graph_service.forget_posting(row)
     return {"deleted": posting_id}
 
 
