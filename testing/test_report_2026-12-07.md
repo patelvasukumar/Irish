@@ -30,3 +30,13 @@
 - `npm test` in `frontend/` (new Jest tests): **6 suites, 38 tests passed**.
 - `npx tsc --noEmit`: no type errors.
 - New Python packages installed from `requirements.txt`: playwright, neo4j, google-cloud-storage, google-api-python-client, google-auth-oauthlib.
+
+### 2. Demo check script
+
+**Result:** Pass (14 OK, 3 WARN, 0 FAIL)
+
+`python -m scripts.demo_check` with the backend running gave 14 OK, 3 WARN and 0 FAIL.
+
+- WARN, C4 graph: in-memory, because Neo4j is not started. Expected without Neo4j.
+- WARN, C7 mailbox: not set up, so test emails only. Expected without Gmail or IMAP.
+- WARN, C2 tailor: written by the offline template. See the next item.
