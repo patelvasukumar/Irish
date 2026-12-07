@@ -98,3 +98,9 @@ Tested with a Deloitte posting (`careers.deloitte.ca`, SAP SuccessFactors):
 - After I signed in, the application page loaded ("Sign Out" visible), ready for **Continue** in step 5.
 
 Note: SuccessFactors is not one of the sites the README lists as best supported (Workday, Greenhouse, Lever), so field filling there needs checking section by section. Nothing was submitted during the test.
+
+### 10. Chrome shows "--no-sandbox" warning bar during auto-apply
+
+**Result:** Low (cosmetic)
+
+The agent's Chrome window shows "You are using an unsupported command-line flag: --no-sandbox. Stability and security will suffer." It does not stop the agent, but it looks alarming during a demo. Suggestion: start Chrome without `--no-sandbox` on Windows, or mention the bar in the demo script.
