@@ -40,3 +40,15 @@
 - WARN, C4 graph: in-memory, because Neo4j is not started. Expected without Neo4j.
 - WARN, C7 mailbox: not set up, so test emails only. Expected without Gmail or IMAP.
 - WARN, C2 tailor: written by the offline template. See the next item.
+
+### 3. Groq model `llama-3.1-8b-instant` retired
+
+**Result:** **Problem found**, worked around locally
+
+**Found:** the demo check's C2 step and the Tailor screen fell back to the offline writer with `groq error: Client error '404 Not Found' for url 'https://api.groq.com/openai/v1/chat/completions'`.
+
+**Cause:** Groq no longer offers `llama-3.1-8b-instant`, the default in `.env.example` and `configuration/settings.py`. The key itself is valid, because `/openai/v1/models` returned 200.
+
+**Workaround:** `GROQ_MODEL=openai/gpt-oss-20b` in `.env`. After a restart, `/api/health` shows `groq - openai/gpt-oss-20b`. `qwen/qwen3.8-27b` also works.
+
+**To fix (team):** change the default model in `.env.example` and `configuration/settings.py`, so every teammate doesn't hit the same 404.
