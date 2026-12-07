@@ -128,9 +128,17 @@ def health():
         "database": "postgresql" if settings.database_url else "local json (temporary)",
         "ocr": ocr,
         "email_sorting": _email_sorting(llm.describe()),
-        "mailbox": "connected" if settings.imap_user and settings.imap_password else "not set up (test emails only)",
+        "mailbox": _mailbox_state(),
         "embeddings": _embeddings_state(),
     }
+
+
+def _mailbox_state() -> str:
+    """C7: which mailbox the agent reads (Gmail API or IMAP), always read-only."""
+    from backend.job_tracker.dependent.mailbox import PROVIDER_NAMES, provider
+
+    source = provider()
+    return f"connected ({PROVIDER_NAMES[source]})" if source else "not set up (test emails only)"
 
 
 def _email_sorting(llm: dict) -> str:
@@ -145,8 +153,13 @@ def _embeddings_state() -> str:
     """Semantic match: on / off, without loading the model."""
     import importlib.util
 
+    from backend.semantic_match.dependent.semantic_service import model_state
+
     if not settings.embeddings_enabled:
         return "off"
     if importlib.util.find_spec("fastembed") is None:
-        return "off (fastembed not installed)"
-    return f"on ({settings.embedding_model})"
+        return "off (fastembed not installed - pip install -r requirements.txt)"
+    state = model_state()
+    if state.startswith("unavailable"):
+        return f"off ({settings.embedding_model} {state})"
+    return f"on ({settings.embedding_model}, {state})"

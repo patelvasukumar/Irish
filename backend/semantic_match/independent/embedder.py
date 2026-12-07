@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import math
 import threading
+import time
 from pathlib import Path
 from typing import Sequence
 
@@ -51,28 +52,74 @@ def fit_score(similarity: float) -> int:
 
 
 class Embedder:
-    """Lazy wrapper around a fastembed model (loaded on first call)."""
+    """Lazy wrapper around a fastembed model (loaded on first call).
 
-    def __init__(self, model_name: str, cache_dir: Path | None = None) -> None:
+    If the model cannot be loaded (no internet for the first download, a blocked
+    network, fastembed missing), the error is remembered for `retry_after_seconds`.
+    Without this, every upload, posting and match waited ~40 seconds while
+    fastembed retried the download.
+    """
+
+    def __init__(self, model_name: str, cache_dir: Path | None = None, retry_after_seconds: float = 600) -> None:
         self.model_name = model_name
         self.cache_dir = cache_dir
+        self.retry_after_seconds = retry_after_seconds
         self._model = None
+        self._error: str | None = None
+        self._failed_at: float | None = None
         self._lock = threading.Lock()
 
+    @property
+    def state(self) -> str:
+        """'ready', 'not loaded' or 'unavailable: <reason>' - never loads the model."""
+        if self._model is not None:
+            return "ready"
+        if self._error:
+            return f"unavailable: {self._error}"
+        return "loading" if self._lock.locked() else "not loaded"
+
     def _load(self):
-        with self._lock:
+        model = self._model
+        if model is not None:
+            return model
+        # Never make a request wait while another thread loads (or downloads) the model:
+        # the caller gets "still loading" and the app carries on without semantic match.
+        if not self._lock.acquire(blocking=False):
+            raise EmbeddingUnavailable(
+                f"The embedding model {self.model_name} is still loading (the first start downloads it)."
+            )
+        try:
             if self._model is None:
+                if self._failed_at is not None and time.monotonic() - self._failed_at < self.retry_after_seconds:
+                    raise EmbeddingUnavailable(self._error or "embedding model unavailable")
                 try:
                     from fastembed import TextEmbedding
                 except ImportError as exc:
-                    raise EmbeddingUnavailable("fastembed is not installed (pip install fastembed)") from exc
+                    self._remember_failure("fastembed is not installed (pip install fastembed)")
+                    raise EmbeddingUnavailable(self._error) from exc
                 try:
                     self._model = TextEmbedding(
                         self.model_name, cache_dir=str(self.cache_dir) if self.cache_dir else None
                     )
                 except Exception as exc:  # noqa: BLE001 - download / ONNX errors
-                    raise EmbeddingUnavailable(f"Could not load embedding model {self.model_name}: {exc}") from exc
+                    first_line = (str(exc).strip().splitlines() or [exc.__class__.__name__])[0][:200]
+                    self._remember_failure(f"Could not load embedding model {self.model_name}: {first_line}")
+                    raise EmbeddingUnavailable(self._error) from exc
+                self._error, self._failed_at = None, None
             return self._model
+        finally:
+            self._lock.release()
+
+    def _remember_failure(self, message: str) -> None:
+        self._error, self._failed_at = message, time.monotonic()
+
+    def warm_up(self) -> str:
+        """Load the model now (called once in the background when the backend starts)."""
+        try:
+            self._load()
+        except EmbeddingUnavailable:
+            pass
+        return self.state
 
     def embed(self, text: str) -> Vector:
         """One normalized vector for a whole document (chunks averaged)."""

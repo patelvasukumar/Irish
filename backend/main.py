@@ -27,6 +27,7 @@ from backend.api.dependent.semantic_routes import router as semantic_router
 from backend.api.dependent.tracker_routes import router as tracker_router
 from backend.apply_agent.dependent import agent_service
 from backend.job_tracker.dependent.mailbox import auto_check_loop
+from backend.semantic_match.dependent import semantic_service
 from backend.text_recognition.dependent.posting_reader import DEMO_SITE_DIR
 from configuration.settings import ROOT_DIR, settings
 
@@ -37,7 +38,11 @@ logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(messag
 async def lifespan(_app: FastAPI):
     # C7: the job tracker agent checks the allowed mailbox on a schedule (if set up in .env).
     task = asyncio.create_task(auto_check_loop())
+    # Semantic match: load the embedding model in the background, so the first
+    # upload does not wait for it (and a missing model is known early).
+    warm = asyncio.create_task(asyncio.to_thread(semantic_service.warm_up))
     yield
+    warm.cancel()
     task.cancel()
     with contextlib.suppress(asyncio.CancelledError):
         await task
