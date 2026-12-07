@@ -103,7 +103,7 @@ export function ResumePickerDialog({
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.tileTitle}>Upload a new resume</Text>
-              <Muted>PDF, DOCX or TXT, up to 10 MB</Muted>
+              <Muted>PDF, DOCX, TXT or a photo of your resume, up to 10 MB</Muted>
             </View>
           </View>
           <Button title="Choose file" icon="document-attach-outline" loading={busy === 'upload'} onPress={upload} />

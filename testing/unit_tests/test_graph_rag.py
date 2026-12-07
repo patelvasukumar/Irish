@@ -43,9 +43,10 @@ def test_new_job_title_is_learned_from_postings():
 
 
 def test_saved_postings_teach_the_app_graph():
-    text = ("Job Title: Robotics Integrator\nCompany: Ash Robotics\nLocation: Ottawa, ON\n\n"
-            "We need ROS, C++ and Python for our robots.")
-    ids = [client.post("/api/postings/text", json={"text": text}).json()["id"] for _ in range(2)]
+    # The same new job title at two different companies (the same job saved twice counts once).
+    texts = [f"Job Title: Robotics Integrator\nCompany: {company}\nLocation: Ottawa, ON\n\n"
+             "We need ROS, C++ and Python for our robots." for company in ("Ash Robotics", "Birch Robotics")]
+    ids = [client.post("/api/postings/text", json={"text": text}).json()["id"] for text in texts]
     assert client.get("/api/graph/title", params={"title": "Robotics Integrator"}).json()["learned_from"] == 2
     stats = client.get("/api/graph/stats").json()
     assert stats["backend"] == "in-memory" and stats["postings_learned"] >= 2

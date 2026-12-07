@@ -1,8 +1,9 @@
 """
 C7 - Decide if an email is about a job application and which status it means.
 
-Rule-based first version (fast, private, no data leaves the laptop). It only
-needs the subject, sender and a short snippet (risk R9).
+Rules first (fast, private, no data leaves the laptop). It only needs the
+subject, sender and a short snippet (risk R9). When the rules are not sure,
+dependent/email_sorter.py asks the text generation model (C2) to decide.
 """
 from __future__ import annotations
 
@@ -52,10 +53,15 @@ STATUS_RANK = {JobStatus.APPLIED: 0, JobStatus.INTERVIEW: 1, JobStatus.REJECTED:
 
 
 def classify_email(subject: str, sender: str, snippet: str = "") -> dict:
-    """Return {'is_job': bool, 'status': JobStatus|None, 'confidence': 0..1, 'reason': str}."""
+    """
+    Return {'is_job': bool, 'status': JobStatus|None, 'confidence': 0..1, 'reason': str,
+    'signals': int}. 'signals' counts job words + a hiring-system sender; with 0 the email
+    is private and is never sent to the AI model (risk R9).
+    """
     text = f"{subject}\n{snippet}"
     sender_hit = bool(_ATS_SENDERS.search(sender or ""))
     hint_hits = len(_JOB_HINTS.findall(text))
+    signals = hint_hits + int(sender_hit)
     for status, patterns in _RULES:
         for pattern in patterns:
             if re.search(pattern, text, re.IGNORECASE):
@@ -64,10 +70,12 @@ def classify_email(subject: str, sender: str, snippet: str = "") -> dict:
                     continue
                 confidence = min(1.0, 0.55 + 0.2 * sender_hit + 0.05 * hint_hits)
                 return {"is_job": True, "status": status, "confidence": round(confidence, 2),
-                        "reason": f"matched '{pattern}'"}
+                        "reason": f"matched '{pattern}'", "signals": signals}
     if sender_hit and hint_hits:
-        return {"is_job": True, "status": None, "confidence": 0.5, "reason": "job sender, no clear status"}
-    return {"is_job": False, "status": None, "confidence": 0.0, "reason": "no job signals"}
+        return {"is_job": True, "status": None, "confidence": 0.5, "reason": "job sender, no clear status",
+                "signals": signals}
+    return {"is_job": False, "status": None, "confidence": 0.0,
+            "reason": "job words but no clear match" if signals else "no job signals", "signals": signals}
 
 
 _ATS_DOMAINS = {"myworkday", "workday", "greenhouse", "lever", "icims", "smartrecruiters", "ashbyhq",

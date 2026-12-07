@@ -30,7 +30,7 @@ class MatchRequest(BaseModel):
 
 class TailorRequest(MatchRequest):
     instructions: str = Field("", max_length=2000)
-    provider: Literal["ollama", "groq", "gemini", "stub"] | None = None
+    provider: Literal["ollama", "groq", "gemini", "claude", "stub"] | None = None
 
 
 class CoverLetterRequest(MatchRequest):
@@ -38,12 +38,12 @@ class CoverLetterRequest(MatchRequest):
     tailored_id: str | None = None
     tone: Literal["professional", "enthusiastic", "concise"] = "professional"
     instructions: str = Field("", max_length=2000)
-    provider: Literal["ollama", "groq", "gemini", "stub"] | None = None
+    provider: Literal["ollama", "groq", "gemini", "claude", "stub"] | None = None
 
 
 class FollowUpRequest(BaseModel):
     instructions: str = Field("", max_length=2000)
-    provider: Literal["ollama", "groq", "gemini", "stub"] | None = None
+    provider: Literal["ollama", "groq", "gemini", "claude", "stub"] | None = None
 
 
 class FollowUpEdit(BaseModel):

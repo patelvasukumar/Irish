@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Review - Maple Software Careers</title>
+<link rel="stylesheet" href="demo.css"></head>
+<body>
+  <script>if (!sessionStorage.getItem('signedIn')) location.href = 'signin.html';</script>
+  <div class="banner">Irish demo test site - Maple Software is not a real company. Nothing you send here leaves this computer.</div>
+  <div class="topbar">Maple Software <small>Careers</small></div>
+  <div class="page">
+  <h2>Review</h2>
+  <p>Phone: <span id="phone"></span></p>
+  <p>Resume: <span id="cv"></span></p>
+  <button data-automation-id="bottom-navigation-next-button" id="submit">Submit</button>
+  </div>
+  <script>
+    document.getElementById('phone').textContent = sessionStorage.getItem('phone');
+    document.getElementById('cv').textContent = sessionStorage.getItem('cv');
+    document.getElementById('submit').addEventListener('click', () => { location.href = 'done.html'; });
+  </script>
+</body></html>

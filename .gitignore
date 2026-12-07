@@ -2,14 +2,24 @@
 .env
 *.key
 configuration/.credential.key
+# Gmail API sign-in (C7): the OAuth client file and the token
+configuration/gmail_credentials.json
+configuration/.gmail_token.json
+client_secret*.json
 
 # Local data - never uploaded
 data/irish_store.json
 data/*.tmp
 data/*.corrupt.json
 data/embedding_model/
+# Browser profiles of the apply agent and the job site check (cookies, sign-ins)
+data/browser_profile/
+data/browser_profile_tracker/
 history/*
 !history/.gitkeep
+
+# Portable tools kept inside the project, never uploaded (python -m scripts.setup_tesseract)
+tools/
 
 # Python
 __pycache__/
@@ -31,13 +41,3 @@ web-build/
 Thumbs.db
 .vscode/
 .idea/
-
-# AI assistant files (kept locally, never uploaded)
-.claude/
-CLAUDE.md
-CLAUDE.local.md
-**/CLAUDE.md
-AGENTS.md
-**/AGENTS.md
-
-/Claude outputs

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Sign In - Maple Software Careers</title>
+<link rel="stylesheet" href="demo.css"></head>
+<body>
+  <div class="banner">Irish demo test site - Maple Software is not a real company. Nothing you send here leaves this computer.</div>
+  <div class="topbar">Maple Software <small>Careers</small></div>
+  <div class="page">
+    <h2>Sign In</h2>
+    <form id="f">
+      <label for="email">Email Address</label> <input id="email" type="email" name="email" autocomplete="username">
+      <label for="pw">Password</label> <input id="pw" type="password" name="password" autocomplete="current-password">
+      <button type="submit">Sign In</button>
+    </form>
+    <div id="err" role="alert"></div>
+  </div>
+  <script>
+    // The test account for the class demo (README -> Demo test website).
+    const ACCOUNT = { email: 'demo@maplesoftware.test', password: 'IrishDemo-2026' };
+    document.getElementById('f').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const ok = document.getElementById('email').value.trim().toLowerCase() === ACCOUNT.email &&
+                 document.getElementById('pw').value === ACCOUNT.password;
+      if (ok) {
+        sessionStorage.setItem('signedIn', document.getElementById('email').value);
+        const next = new URLSearchParams(location.search).get('next');
+        location.href = next && /^[a-z0-9]+\.html$/.test(next) ? next : 'step1.html';
+      }
+      else document.getElementById('err').textContent = 'Wrong email or password';
+    });
+  </script>
+</body></html>

@@ -25,6 +25,19 @@ def _env(name: str, default: str = "") -> str:
     return os.getenv(name, default).strip()
 
 
+# Portable Tesseract kept inside the project (python -m scripts.setup_tesseract),
+# so nothing has to be installed on the C: drive.
+BUNDLED_TESSERACT_DIR = ROOT_DIR / "tools" / "tesseract"
+
+
+def _default_tesseract_cmd() -> str:
+    """TESSERACT_CMD from .env, else the copy in tools/tesseract/, else '' (tesseract on PATH)."""
+    for exe in (BUNDLED_TESSERACT_DIR / "tesseract.exe", BUNDLED_TESSERACT_DIR / "tesseract"):
+        if exe.is_file():
+            return str(exe)
+    return ""
+
+
 @dataclass(frozen=True)
 class Settings:
     # ---- App -------------------------------------------------------------
@@ -35,7 +48,7 @@ class Settings:
     )
 
     # ---- C2 Text generation (free LLMs first) ----------------------------
-    # One of: ollama | groq | gemini | stub
+    # One of: ollama | groq | gemini | claude | stub
     llm_provider: str = _env("LLM_PROVIDER", "ollama").lower()
     llm_temperature: float = float(_env("LLM_TEMPERATURE", "0.3"))
     llm_timeout_seconds: float = float(_env("LLM_TIMEOUT_SECONDS", "120"))
@@ -56,9 +69,18 @@ class Settings:
     gemini_api_key: str = _env("GEMINI_API_KEY")
     gemini_model: str = _env("GEMINI_MODEL", "gemini-2.0-flash")
 
+    # Claude API from Anthropic - hosted, paid per use (https://docs.claude.com)
+    anthropic_url: str = _env("ANTHROPIC_URL", "https://api.anthropic.com/v1")
+    anthropic_api_key: str = _env("ANTHROPIC_API_KEY")
+    anthropic_model: str = _env("ANTHROPIC_MODEL", "claude-haiku-5-5")
+    anthropic_max_tokens: int = int(_env("ANTHROPIC_MAX_TOKENS", "4096"))
+
     # ---- C3 Image recognition --------------------------------------------
-    # Full path to tesseract.exe on Windows if it is not on PATH.
-    tesseract_cmd: str = _env("TESSERACT_CMD")
+    # Full path to tesseract.exe. Empty = the portable copy in tools/tesseract/
+    # (if it is there), otherwise tesseract on PATH.
+    tesseract_cmd: str = _env("TESSERACT_CMD") or _default_tesseract_cmd()
+    # Language(s) for OCR, e.g. "eng" or "eng+fra" (the .traineddata files must be in tessdata/).
+    ocr_languages: str = _env("OCR_LANGUAGES", "eng")
 
     # ---- C4 Graph RAG (Neo4j) - empty = in-memory skill graph ---------------
     neo4j_uri: str = _env("NEO4J_URI")
@@ -90,13 +112,26 @@ class Settings:
         _env("CREDENTIAL_KEY_FILE", str(ROOT_DIR / "configuration" / ".credential.key"))
     )
 
-    # ---- C7 Job tracker mailbox (read-only IMAP) ---------------------------
+    # ---- C7 Job tracker mailbox (read-only): Gmail API or IMAP ---------------
+    # auto = the Gmail API once you signed in (python -m scripts.setup_gmail), else IMAP | gmail_api | imap
+    mailbox_provider: str = _env("MAILBOX_PROVIDER", "auto").lower()
+    # Gmail API: the OAuth client file from Google Cloud Console, and the sign-in token (both git-ignored).
+    # (empty in .env = the default place in configuration/)
+    gmail_credentials_file: Path = Path(
+        _env("GMAIL_CREDENTIALS_FILE") or str(ROOT_DIR / "configuration" / "gmail_credentials.json")
+    )
+    gmail_token_file: Path = Path(_env("GMAIL_TOKEN_FILE") or str(ROOT_DIR / "configuration" / ".gmail_token.json"))
+    # IMAP: any mailbox with an app password
     imap_host: str = _env("IMAP_HOST", "imap.gmail.com")
     imap_user: str = _env("IMAP_USER")
     imap_password: str = _env("IMAP_PASSWORD")  # use an app password
     imap_folder: str = _env("IMAP_FOLDER", "INBOX")
     # The agent checks the mailbox by itself this often (minutes); 0 = only with the "Check mailbox" button.
     mailbox_check_minutes: int = int(_env("MAILBOX_CHECK_MINUTES", "30"))
+    # How the agent sorts job emails: hybrid (rules, then the LLM when unsure) | llm | rules (no AI).
+    email_classifier: str = _env("EMAIL_CLASSIFIER", "hybrid").lower()
+    # At most this many emails per mailbox check are sent to the LLM (keeps a check quick).
+    email_llm_max_per_check: int = int(_env("EMAIL_LLM_MAX_PER_CHECK", "20"))
 
     # Follow-up reminders: remind after this many days with no reply, at most this many times.
     follow_up_after_days: int = int(_env("FOLLOW_UP_AFTER_DAYS", "7"))
@@ -117,6 +152,14 @@ class Settings:
     # After it finishes, the browser window stays open this long unless you close it (minutes).
     apply_keep_open_minutes: int = int(_env("APPLY_KEEP_OPEN_MINUTES", "120"))
     apply_max_pages: int = int(_env("APPLY_MAX_PAGES", "20"))
+
+    # ---- C7 Job site check: reads the status on the company's site (e.g. Workday Candidate Home) --
+    # Its own browser profile, so it never clashes with an apply-agent window. Never committed.
+    site_check_profile_dir: Path = Path(
+        _env("SITE_CHECK_PROFILE_DIR") or str(ROOT_DIR / "data" / "browser_profile_tracker")
+    )
+    # true = no window (it only reads); false = watch it work
+    site_check_headless: bool = _env("SITE_CHECK_HEADLESS", "true").lower() == "true"
 
     # ---- Google Cloud storage (optional) -----------------------------------
     # Every saved resume / cover letter is also copied to gs://<bucket>/resumes/ when this is set.

@@ -30,6 +30,7 @@ import type {
   ResumeOptions,
   SavedAnswer,
   SimilarJobs,
+  SiteCheckResult,
   SuccessAction,
   Tailored,
   TailorResult,
@@ -213,6 +214,8 @@ export class ApiClient {
   relinkEmail = (emailId: string, jobId: string) => this.patch(`/tracker/emails/${emailId}`, { job_id: jobId });
   checkMailbox = () =>
     this.post<{ checked: number; job_emails: number }>('/tracker/check-mailbox');
+  /** C7 + C8: sign in to the job site with the saved login and read this job's status there. */
+  checkJobSite = (jobId: string) => this.post<SiteCheckResult>(`/tracker/jobs/${jobId}/check-site`);
   // ---- follow-up reminders (C7) + follow-up email (C2)
   followUps = () => this.get<Job[]>('/tracker/follow-ups');
   writeFollowUp = (jobId: string, instructions: string, provider: LlmProvider | null) =>

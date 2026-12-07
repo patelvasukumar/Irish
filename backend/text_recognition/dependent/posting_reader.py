@@ -13,6 +13,7 @@ from __future__ import annotations
 import ipaddress
 import json
 import socket
+from pathlib import Path
 from urllib.parse import urlparse
 
 import httpx
@@ -106,8 +107,36 @@ def _meta_description(soup: BeautifulSoup) -> str:
     return ""
 
 
+DEMO_SITE_DIR = Path(__file__).resolve().parents[2] / "demo_site"
+DEMO_SITE_PATH = "/demo-site/"
+_LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
+
+
+def demo_site_file(url: str) -> Path | None:
+    """
+    http://127.0.0.1:8000/demo-site/index.html -> backend/demo_site/index.html
+
+    The demo test website (C8 sign-in demo) is served by our own backend, so its
+    link is read from the file instead of over the network. Only .html files in
+    that folder are allowed; every other local address is still refused.
+    """
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https") or (parsed.hostname or "").lower() not in _LOCAL_HOSTS:
+        return None
+    if not parsed.path.startswith(DEMO_SITE_PATH):
+        return None
+    name = parsed.path[len(DEMO_SITE_PATH):] or "index.html"
+    candidate = (DEMO_SITE_DIR / name).resolve()
+    if candidate.parent != DEMO_SITE_DIR.resolve() or candidate.suffix != ".html" or not candidate.is_file():
+        return None
+    return candidate
+
+
 def fetch_posting(url: str, timeout: float = 20.0, client: httpx.Client | None = None) -> dict:
     """Return {'url', 'text', 'source'} for a job posting link."""
+    demo = demo_site_file(url)
+    if demo is not None:
+        return parse_posting_html(demo.read_text(encoding="utf-8"), url)
     _check_public_url(url)
     own_client = client is None
     client = client or httpx.Client(headers=_HEADERS, follow_redirects=True, timeout=timeout)
@@ -128,11 +157,15 @@ def fetch_posting(url: str, timeout: float = 20.0, client: httpx.Client | None =
         )
     if response.status_code >= 400:
         raise PostingFetchError(f"The job site returned HTTP {response.status_code}.")
+    return parse_posting_html(response.text, str(response.url))
 
-    soup = BeautifulSoup(response.text, "html.parser")
+
+def parse_posting_html(html: str, url: str) -> dict:
+    """The text of a job posting page: schema.org JobPosting first, then the page text, then its description."""
+    soup = BeautifulSoup(html, "html.parser")
     structured = _from_json_ld(soup)
     if structured:
-        return {"url": str(response.url), "text": normalize_text(structured), "source": "json-ld"}
+        return {"url": url, "text": normalize_text(structured), "source": "json-ld"}
 
     title = soup.title.get_text(strip=True) if soup.title else ""
     meta = _meta_description(soup)
@@ -151,4 +184,4 @@ def fetch_posting(url: str, timeout: float = 20.0, client: httpx.Client | None =
             "Could not read enough text from this page (it may load with JavaScript). "
             "Paste the text or upload a screenshot."
         )
-    return {"url": str(response.url), "text": f"{title}\n\n{text}" if title else text, "source": source}
+    return {"url": url, "text": f"{title}\n\n{text}" if title else text, "source": source}

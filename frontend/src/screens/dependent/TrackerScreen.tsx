@@ -334,10 +334,11 @@ function TestEmailDialog({ visible, onClose, onDone }: { visible: boolean; onClo
   const send = async () => {
     const r = await run('send', () => api.sendEmail({ subject, sender, snippet }));
     if (!r) return;
-    if (!r.is_job) toast(r.skipped ?? 'The agent decided this email is not about a job.', 'info');
-    else if (r.job_created) toast(`New job added to the tracker (${r.status ?? 'Applied'})`, 'success');
-    else if (r.status_changed) toast(`Status changed to ${r.status}`, 'success');
-    else toast('Email linked to the job (status unchanged)', 'info');
+    const by = r.classified_by && r.classified_by !== 'rules' ? ` - sorted by AI (${r.classified_by})` : '';
+    if (!r.is_job) toast((r.skipped ?? 'The agent decided this email is not about a job.') + by, 'info');
+    else if (r.job_created) toast(`New job added to the tracker (${r.status ?? 'Applied'})${by}`, 'success');
+    else if (r.status_changed) toast(`Status changed to ${r.status}${by}`, 'success');
+    else toast(`Email linked to the job (status unchanged)${by}`, 'info');
     onClose();
     onDone();
   };

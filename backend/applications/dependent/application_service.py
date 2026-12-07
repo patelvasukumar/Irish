@@ -207,6 +207,14 @@ def submit_application(app_id: str) -> dict:
     # The same posting is never added to the tracker twice: link to the job that is already there.
     job = find_job_for_posting(app.get("posting_id"), app.get("url"), company, title)
     already_applied = job is not None
+    if job is not None:
+        # Same job applied again (e.g. first from pasted text, now from its link):
+        # keep the tracker row, but fill in what it did not know yet.
+        known = {"url": app.get("url"), "posting_id": app.get("posting_id"), "city": app.get("city"),
+                 "province": app.get("province"), "resume_id": app["tailored_id"]}
+        missing = {k: v for k, v in known.items() if v and not job.get(k)}
+        if missing:
+            job = get_store().update(JOBS, job["id"], missing) or job
     if job is None:
         job = add_job({
             "title": title, "company": company,

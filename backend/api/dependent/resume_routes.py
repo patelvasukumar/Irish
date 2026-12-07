@@ -26,7 +26,12 @@ from backend.applications.independent.application_rules import (
     portal_target,
 )
 from backend.graph_rag.dependent import graph_service
-from backend.image_recognition.independent.ocr import SUPPORTED_IMAGES, OCRUnavailable, image_to_text
+from backend.image_recognition.independent.ocr import (
+    SUPPORTED_IMAGES,
+    OCRUnavailable,
+    image_to_text,
+    pdf_images_to_text,
+)
 from backend.job_tracker.dependent.tracker_service import add_job, find_job_for_posting
 from backend.profile.dependent.profile_service import profile_resume_text
 from backend.semantic_match.dependent import semantic_service as semantic
@@ -52,6 +57,16 @@ async def _read_upload(file: UploadFile) -> bytes:
     if not data:
         raise HTTPException(400, "The file is empty")
     return data
+
+
+async def _ocr(reader, data: bytes, *args) -> dict:
+    """Run an OCR reader (C3) off the event loop and turn its errors into HTTP errors."""
+    try:
+        return await run_in_threadpool(reader, data, *args)
+    except OCRUnavailable as exc:
+        raise HTTPException(503, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
 
 
 def _get_or_404(collection: str, row_id: str) -> dict:
@@ -84,19 +99,32 @@ def _save_posting(text: str, source: str, url: str | None = None, extra: dict | 
 
 
 # ---- Resumes ---------------------------------------------------------------
-@router.post("/resumes/upload", summary="Upload a resume (PDF, DOCX or TXT) - C1")
+@router.post("/resumes/upload", summary="Upload a resume (PDF, DOCX, TXT, or a photo / scan read with OCR) - C1 + C3")
 async def upload_resume(file: UploadFile = File(...)):
     data = await _read_upload(file)
-    try:
-        text = await run_in_threadpool(read_file, file.filename or "", data)
-    except ValueError as exc:
-        raise HTTPException(415, str(exc)) from exc
-    except Exception as exc:  # noqa: BLE001 - corrupt PDF/DOCX
-        raise HTTPException(422, f"Could not read the file: {exc}") from exc
+    name = (file.filename or "").lower()
+    extra: dict = {}
+    if name.endswith(SUPPORTED_IMAGES):
+        # C3: a photo or screenshot of a resume is read with OCR.
+        ocr = await _ocr(image_to_text, data, settings.tesseract_cmd, settings.ocr_languages)
+        text, extra = ocr["text"], {"ocr_confidence": ocr["confidence"]}
+    else:
+        try:
+            text = await run_in_threadpool(read_file, file.filename or "", data)
+        except ValueError as exc:
+            raise HTTPException(415, str(exc)) from exc
+        except Exception as exc:  # noqa: BLE001 - corrupt PDF/DOCX
+            raise HTTPException(422, f"Could not read the file: {exc}") from exc
+        if len(text.strip()) < 30 and name.endswith(".pdf"):
+            # A scanned PDF has pictures instead of text: read the page images with OCR (C3).
+            ocr = await _ocr(pdf_images_to_text, data, settings.tesseract_cmd, settings.ocr_languages)
+            if len(ocr["text"].strip()) >= 30:
+                text, extra = ocr["text"], {"ocr_confidence": ocr["confidence"], "ocr_pages": ocr["pages"]}
     if len(text.strip()) < 30:
-        raise HTTPException(422, "Could not find text in this file (is it a scanned image?)")
-    row = get_store().insert(RESUMES, {"name": file.filename, "text": text, "source": "upload",
-                                       "analysis": analyse_document(text, "resume")})
+        raise HTTPException(422, "Could not find text in this file. Try a clearer scan or a text PDF / DOCX.")
+    row = get_store().insert(RESUMES, {"name": file.filename, "text": text,
+                                       "source": "image" if extra else "upload",
+                                       "analysis": analyse_document(text, "resume"), **extra})
     await run_in_threadpool(semantic.index_row, semantic.RESUME, row)
     return row
 
@@ -155,15 +183,12 @@ async def posting_from_image(file: UploadFile = File(...)):
     if not (file.filename or "").lower().endswith(SUPPORTED_IMAGES):
         raise HTTPException(415, f"Use an image: {', '.join(SUPPORTED_IMAGES)}")
     data = await _read_upload(file)
-    try:
-        ocr = await run_in_threadpool(image_to_text, data, settings.tesseract_cmd)
-    except OCRUnavailable as exc:
-        raise HTTPException(503, str(exc)) from exc
-    except ValueError as exc:
-        raise HTTPException(422, str(exc)) from exc
+    ocr = await _ocr(image_to_text, data, settings.tesseract_cmd, settings.ocr_languages)
     if len(ocr["text"].split()) < 10:
         raise HTTPException(422, "Could not read enough text from the image. Try a clearer screenshot.")
-    return _save_posting(ocr["text"], "image", extra={"ocr_confidence": ocr["confidence"], "image_name": file.filename})
+    return _save_posting(ocr["text"], "image", extra={
+        "ocr_confidence": ocr["confidence"], "ocr_words": ocr["words"], "image_name": file.filename,
+    })
 
 
 @router.get("/postings")
@@ -178,10 +203,11 @@ def get_posting(posting_id: str):
 
 @router.delete("/postings/{posting_id}")
 def remove_posting(posting_id: str):
-    if not get_store().delete(POSTINGS, posting_id):
+    row = get_store().get(POSTINGS, posting_id)
+    if not row or not get_store().delete(POSTINGS, posting_id):
         raise HTTPException(404, "job posting not found")
     semantic.remove_row(semantic.POSTING, posting_id)
-    graph_service.forget_posting(posting_id)
+    graph_service.forget_posting(row)
     return {"deleted": posting_id}
 
 

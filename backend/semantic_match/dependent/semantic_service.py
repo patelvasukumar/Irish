@@ -78,6 +78,24 @@ def _get_index() -> VectorIndex:
         return _index
 
 
+def warm_up() -> None:
+    """Load the model once in the background when the backend starts (never raises)."""
+    if not settings.embeddings_enabled:
+        return
+    try:
+        state = _get_embedder().warm_up()
+        log.info("Semantic match model %s: %s", settings.embedding_model, state)
+    except Exception as exc:  # noqa: BLE001 - the app works without it
+        log.warning("Semantic match model could not start: %s", exc)
+
+
+def model_state() -> str:
+    """'ready', 'not loaded' or 'unavailable: ...' without loading the model."""
+    with _lock:
+        embedder = _embedder
+    return getattr(embedder, "state", "not loaded") if embedder else "not loaded"
+
+
 def reset() -> None:
     """Forget the cached model/index (used by tests)."""
     global _embedder, _index
@@ -185,15 +203,31 @@ def best_resumes(posting: dict, limit: int = 3) -> dict:
     return {"available": True, "resumes": out}
 
 
+def _same_job(a: dict, b: dict) -> bool:
+    """Exactly the same job: the same link, or the same company and job title."""
+    url_a, url_b = (a.get("url") or "").rstrip("/").lower(), (b.get("url") or "").rstrip("/").lower()
+    if url_a and url_a == url_b:
+        return True
+    company_a, company_b = (a.get("company") or "").strip().lower(), (b.get("company") or "").strip().lower()
+    title_a, title_b = (a.get("title") or "").strip().lower(), (b.get("title") or "").strip().lower()
+    return bool(company_a and title_a) and company_a == company_b and title_a == title_b
+
+
 def duplicates(posting: dict) -> dict:
-    """Postings saved before that are the same job (reworded or from another site)."""
+    """Postings saved before that are the same job (reworded or from another site).
+
+    Exact matches (same link, or same company + job title) are found even when the
+    embedding model is not available, so "you may have applied already" still shows.
+    """
+    store = get_store()
+    exact = {p["id"]: 1.0 for p in store.all(POSTINGS) if p["id"] != posting["id"] and _same_job(posting, p)}
+    method = "meaning"
     try:
         _backfill(POSTING)
         hits = _get_index().search(POSTING, _vector(POSTING, posting), limit=10, exclude=[posting["id"]])
-    except SemanticUnavailable as exc:
-        return _unavailable(exc)
-    store = get_store()
-    dup_ids = {pid: sim for pid, sim in hits if sim >= DUPLICATE_SIMILARITY}
+    except SemanticUnavailable:
+        hits, method = [], "exact"
+    dup_ids = {**{pid: sim for pid, sim in hits if sim >= DUPLICATE_SIMILARITY}, **exact}
     jobs_by_posting: dict[str, list[dict]] = {}
     for job in store.all(JOBS):
         pid = _posting_id_for_job(job)
@@ -210,7 +244,19 @@ def duplicates(posting: dict) -> dict:
                 "created_at": other.get("created_at"), "similarity": round(similarity, 4),
                 "applications": jobs_by_posting.get(pid, []),
             })
-    return {"available": True, "duplicates": out,
+    # A tracker job with no saved posting (added by hand or from an email) for the same job.
+    if not jobs_by_posting.get(posting["id"]) and not any(d["applications"] for d in out):
+        from backend.job_tracker.dependent.tracker_service import find_job_for_posting
+
+        job = find_job_for_posting(None, posting.get("url"), posting.get("company"), posting.get("title"))
+        if job:
+            out.append({
+                "posting_id": None, "title": job.get("title"), "company": job.get("company"),
+                "created_at": job.get("applied_at"), "similarity": 1.0,
+                "applications": [{"job_id": job["id"], "status": job.get("status"), "applied_at": job.get("applied_at")}],
+            })
+    out.sort(key=lambda d: (not d["applications"], -d["similarity"]))
+    return {"available": True, "method": method, "duplicates": out,
             "already_applied": bool(jobs_by_posting.get(posting["id"])) or any(d["applications"] for d in out)}
 
 
