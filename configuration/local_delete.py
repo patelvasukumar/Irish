@@ -39,7 +39,9 @@ def delete_resume(target: str) -> list[str]:
     if candidate.is_file():
         matches = [candidate]
     else:
-        matches = [p for p in history.rglob(Path(target).name) if p.is_file()]
+        # Exact name match. A glob here let "*" or "*.pdf" delete every saved resume.
+        name = Path(target).name
+        matches = [p for p in history.rglob("*") if p.is_file() and p.name == name]
     for path in matches:
         path.unlink()
         deleted.append(path.relative_to(history).as_posix())
