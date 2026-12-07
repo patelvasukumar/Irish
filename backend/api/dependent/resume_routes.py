@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from urllib.parse import quote
 
 from fastapi import APIRouter, File, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
@@ -204,7 +205,7 @@ def save_tailored(tailored_id: str, body: SaveRequest):
     path = save_resume(company, name, tailored["text"], body.format)
     rel = path.relative_to(settings.history_dir).as_posix()
     get_store().update(TAILORED, tailored_id, {"saved_path": rel})
-    return {"saved": rel, "download_url": f"{settings.api_prefix}/history/download?path={rel}"}
+    return {"saved": rel, "download_url": f"{settings.api_prefix}/history/download?path={quote(rel)}"}
 
 
 # ---- History ----------------------------------------------------------------
