@@ -18,6 +18,7 @@ import {
 } from '@common/dependent';
 
 import { ApiClient } from '../../services/dependent/api';
+import { BackWhenOpenedByLink } from './HeaderParts';
 import { useSettings } from '../../services/dependent/settings';
 import { isValidUrl } from '../../services/independent/format';
 import type { Health } from '../../services/independent/types';
@@ -63,6 +64,7 @@ function SettingsForm() {
 
   return (
     <Screen title="Settings" subtitle="Where the app finds the Irish backend, and the status of each AI component.">
+      <BackWhenOpenedByLink to="/" label="Back to Irish" />
       <Card title="Backend address" icon="server-outline">
         <TextField
           value={url}

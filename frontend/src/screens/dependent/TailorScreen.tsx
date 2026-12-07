@@ -516,6 +516,16 @@ export default function TailorScreen() {
     [startBlank, toast],
   );
 
+  // Watched here, not in the agent panel: when the agent's window closes right after it
+  // submits, the panel disappears in the same update and would never report it.
+  const reportedAgent = useRef<string | null>(null);
+  useEffect(() => {
+    if (agent?.state === 'submitted' && reportedAgent.current !== agent.id) {
+      reportedAgent.current = agent.id;
+      onAgentSubmitted(agent);
+    }
+  }, [agent, onAgentSubmitted]);
+
   const markSubmitted = async () => {
     await saveQueue.current;
     const id = slot.current.id;
@@ -829,7 +839,7 @@ export default function TailorScreen() {
         {!result ? (
           <Muted>Finish the steps above first.</Muted>
         ) : agent && showAgentPanel(agent) ? (
-          <ApplyAgentPanel session={agent} onSession={onAgentSession} onSubmitted={onAgentSubmitted} />
+          <ApplyAgentPanel session={agent} onSession={onAgentSession} />
         ) : waiting ? (
           <>
             {agent && agent.state !== 'submitted' ? (

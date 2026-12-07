@@ -82,14 +82,17 @@ export interface BestResume {
 export type BestResumes = { available: true; resumes: BestResume[] } | Unavailable;
 
 export interface DuplicatePosting {
-  posting_id: string;
+  /** null when it is a tracker job that has no saved posting (added by hand or from an email). */
+  posting_id: string | null;
   title: string | null;
   company: string | null;
   created_at: string;
   similarity: number;
   applications: { job_id: string; status: string; applied_at: string }[];
 }
-export type Duplicates = { available: true; duplicates: DuplicatePosting[]; already_applied: boolean } | Unavailable;
+export type Duplicates =
+  | { available: true; method?: 'meaning' | 'exact'; duplicates: DuplicatePosting[]; already_applied: boolean }
+  | Unavailable;
 
 export interface SimilarJob {
   job_id: string;
@@ -255,8 +258,13 @@ export interface Job {
   notes: string;
   resume_id: string | null;
   posting_id?: string | null;
-  status_history: { status: JobStatus; at: string; by: 'user' | 'agent' }[];
+  /** user = by hand, agent = from an email, site = read on the company's job site */
+  status_history: { status: JobStatus; at: string; by: 'user' | 'agent' | 'site' }[];
   emails?: TrackerEmail[];
+  /** Last time the tracker agent read the status on the company's job site (C7 + C8). */
+  site_check?: SiteCheck | null;
+  /** Sent with one job: whether "Check job site" can run (a link + a saved login with permission). */
+  site_check_possible?: { possible: boolean; reason: string | null };
   prompt_success_options?: SuccessAction[] | null;
   created_at: string;
   updated_at?: string;
@@ -265,6 +273,22 @@ export interface Job {
   follow_ups?: { at: string; subject: string | null }[];
   follow_up_draft?: FollowUpDraft | null;
   follow_up_muted?: boolean;
+}
+
+export interface SiteCheck {
+  checked_at: string;
+  status_on_site?: string | null;
+  row?: string | null;
+  detected_status?: JobStatus | null;
+  error: string | null;
+}
+
+export interface SiteCheckResult {
+  job_id: string;
+  status_changed: boolean;
+  status: JobStatus;
+  site_check: SiteCheck;
+  prompt_success_options?: SuccessAction[] | null;
 }
 
 export interface FollowUpState {

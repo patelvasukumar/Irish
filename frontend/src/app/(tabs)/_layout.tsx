@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Tabs } from 'expo-router';
 import React from 'react';
+import { Platform } from 'react-native';
 
 import { colors } from '@common/dependent';
 
@@ -22,7 +23,13 @@ export default function TabLayout() {
       screenOptions={{
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.textMuted,
-        tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border },
+        tabBarStyle: {
+          backgroundColor: colors.surface,
+          borderTopColor: colors.border,
+          // On a narrow browser window the labels sit under the icons and the
+          // default height cut off letters like g and y ("Logins", "History").
+          ...(Platform.OS === 'web' ? { height: 58, paddingBottom: 6 } : null),
+        },
         headerStyle: { backgroundColor: colors.surface },
         headerShadowVisible: false,
         headerTitle: () => <HeaderBrand />,

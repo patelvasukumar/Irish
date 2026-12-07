@@ -33,6 +33,7 @@ import {
 
 import { useAction, useLoader } from '../../services/dependent/hooks';
 import { FollowUpPanel } from './FollowUpPanel';
+import { BackWhenOpenedByLink } from './HeaderParts';
 import { useApi } from '../../services/dependent/settings';
 import { formatDate, place } from '../../services/independent/format';
 import { Job, JOB_STATUSES, JobStatus, SimilarJobs, Tailored, TrackerEmail } from '../../services/independent/types';
@@ -48,7 +49,15 @@ export default function JobDetailScreen() {
   const [resumeOpen, setResumeOpen] = useState(false);
   const [moveEmail, setMoveEmail] = useState<TrackerEmail | null>(null);
 
-  if (loading && !job) return <Loading label="Loading job…" />;
+  const back = <BackWhenOpenedByLink to="/tracker" label="Back to the tracker" />;
+  if (loading && !job) {
+    return (
+      <>
+        {back}
+        <Loading label="Loading job…" />
+      </>
+    );
+  }
   if (!job) {
     return (
       <Screen>
@@ -68,6 +77,26 @@ export default function JobDetailScreen() {
     }
   };
 
+  const checkSite = async () => {
+    const r = await run('site', () => api.checkJobSite(job.id));
+    if (!r) {
+      reload();
+      return;
+    }
+    const seen = r.site_check.status_on_site ? `“${r.site_check.status_on_site}”` : null;
+    toast(
+      r.status_changed
+        ? `The job site says ${seen}: status changed to ${r.status}`
+        : seen
+          ? `The job site says ${seen}: status unchanged`
+          : r.site_check.error ?? 'Checked the job site',
+      r.status_changed ? 'success' : 'info',
+    );
+    const fresh = await api.job(job.id).catch(() => null);
+    if (fresh) setJob(fresh);
+    if (r.prompt_success_options?.length) setSuccessOpen(true);
+  };
+
   const deleteJob = async () => {
     const ok = await run('delete', () => api.deleteJob(job.id), 'Job deleted');
     if (ok) router.replace('/tracker');
@@ -83,6 +112,7 @@ export default function JobDetailScreen() {
       onRefresh={reload}
     >
       <Stack.Screen options={{ title: job.company || 'Job' }} />
+      {back}
 
       <Card title="Status" icon="flag-outline" action={<StatusBadge status={job.status} />}>
         <Muted>Change it by hand at any time. The agent only moves a status forward.</Muted>
@@ -115,12 +145,24 @@ export default function JobDetailScreen() {
           {job.url ? (
             <Button title="Open application page" variant="secondary" icon="open-outline" small onPress={() => Linking.openURL(job.url!)} />
           ) : null}
+          {job.url ? (
+            <Button
+              title="Check job site"
+              variant="secondary"
+              icon="sync-outline"
+              small
+              loading={busy === 'site'}
+              disabled={job.site_check_possible ? !job.site_check_possible.possible : false}
+              onPress={checkSite}
+            />
+          ) : null}
           {job.resume_id ? (
             <Button title="Resume used" variant="secondary" icon="document-text-outline" small onPress={() => setResumeOpen(true)} />
           ) : (
             <Muted>No resume linked to this job.</Muted>
           )}
         </Row>
+        <SiteCheckInfo job={job} />
       </Card>
 
       <SimilarJobsCard key={job.id} jobId={job.id} />
@@ -163,7 +205,8 @@ export default function JobDetailScreen() {
           <View key={i} style={styles.histRow}>
             <StatusBadge status={h.status} />
             <Muted>
-              {formatDate(h.at, true)} · by {h.by === 'agent' ? 'the tracker agent' : 'you'}
+              {formatDate(h.at, true)} · by{' '}
+              {h.by === 'agent' ? 'the tracker agent (email)' : h.by === 'site' ? 'the tracker agent (job site)' : 'you'}
             </Muted>
           </View>
         ))}
@@ -418,6 +461,26 @@ function SimilarJobsCard({ jobId }: { jobId: string }) {
       ))}
     </Card>
   );
+}
+
+/** What the last "Check job site" found, or why it cannot run yet. */
+function SiteCheckInfo({ job }: { job: Job }) {
+  if (!job.url) return null;
+  const c = job.site_check;
+  if (c) {
+    const when = formatDate(c.checked_at, true);
+    return c.error ? (
+      <Muted>Job site checked {when}: {c.error}</Muted>
+    ) : (
+      <Muted>
+        Job site checked {when}: it says “{c.status_on_site}”{c.detected_status ? ` (${c.detected_status})` : ''}.
+      </Muted>
+    );
+  }
+  if (job.site_check_possible && !job.site_check_possible.possible) {
+    return <Muted>To check this job on its website: {job.site_check_possible.reason}</Muted>;
+  }
+  return <Muted>The tracker agent can sign in to this job site and read the status there.</Muted>;
 }
 
 const styles = StyleSheet.create({

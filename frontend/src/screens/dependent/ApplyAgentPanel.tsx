@@ -4,7 +4,7 @@
  * missing answers, "is this section correct?", "submit?".
  */
 import Ionicons from '@expo/vector-icons/Ionicons';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { Button, colors, font, Muted, radius, Row, spacing } from '@common/dependent';
@@ -33,17 +33,15 @@ const TONE = {
 export function ApplyAgentPanel({
   session,
   onSession,
-  onSubmitted,
 }: {
   session: AgentSession;
+  /** Every new state of the session. The Tailor screen reacts to "submitted" itself,
+   * because this panel is gone as soon as the agent's window is closed. */
   onSession: (s: AgentSession) => void;
-  /** The agent submitted the application and added it to the Job Tracker. */
-  onSubmitted: (s: AgentSession) => void;
 }) {
   const api = useApi();
   const { busy, run } = useAction();
   const [dismissed, setDismissed] = useState<string | null>(null);
-  const reported = useRef<string | null>(null);
   const { state } = session;
   const key = askKey(session);
   const finished = isAgentDone(state) && !session.browser_open;
@@ -63,13 +61,6 @@ export function ApplyAgentPanel({
       clearInterval(timer);
     };
   }, [api, session.id, finished, onSession]);
-
-  useEffect(() => {
-    if (state === 'submitted' && reported.current !== session.id) {
-      reported.current = session.id;
-      onSubmitted(session);
-    }
-  }, [state, session, onSubmitted]);
 
   const send = useCallback(
     async (busyKey: string, fn: () => Promise<AgentSession>) => {
