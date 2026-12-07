@@ -1,3 +1,6 @@
+/**
+ * Root layout of the app. Sets up the top-level navigation stack and the app providers.
+ */
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React from 'react';
