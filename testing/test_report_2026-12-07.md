@@ -70,3 +70,9 @@ Retested through `/api/applications/{id}/open-portal` with an "Other Company" lo
 **Result:** Verified fixed
 
 Retested through `/api/applications/{id}/open-portal` with a Maple Software login on a posting with no link: `open_url` is the login's site, `https://careers.maple.example.com/`.
+
+### 7. Greenhouse links: title had "Job Application for" in front
+
+**Result:** Verified fixed
+
+Found on 1 Dec with `https://job-boards.greenhouse.io/greenhouse/jobs/8214721`: the title was "Job Application for Software Engineer". Now the link is read through the Greenhouse JSON feed (`source: greenhouse`), and the result is title **Software Engineer**, company **Greenhouse**.
