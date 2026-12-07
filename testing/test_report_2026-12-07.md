@@ -64,3 +64,9 @@ On 1 Dec this was still open in the new **Mark as submitted** flow. Retested thr
 **Result:** Verified fixed
 
 Retested through `/api/applications/{id}/open-portal` with an "Other Company" login on a Maple Software posting: **400** "The saved login is for Other Company, not for this posting (Maple Software). Choose that company's login, or apply by hand."
+
+### 6. Bug #11 (24 Nov): no link to open when a login is chosen
+
+**Result:** Verified fixed
+
+Retested through `/api/applications/{id}/open-portal` with a Maple Software login on a posting with no link: `open_url` is the login's site, `https://careers.maple.example.com/`.
