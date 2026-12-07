@@ -9,7 +9,7 @@ from __future__ import annotations
 import ipaddress
 import json
 import socket
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 
 import httpx
 from bs4 import BeautifulSoup
@@ -26,6 +26,7 @@ _HEADERS = {
 
 
 MIN_POSTING_WORDS = 10
+MAX_REDIRECTS = 5
 
 
 class PostingFetchError(Exception):
@@ -96,10 +97,19 @@ def _from_json_ld(soup: BeautifulSoup) -> str | None:
 
 def fetch_posting(url: str, timeout: float = 20.0) -> dict:
     """Return {'url', 'text', 'source'} for a job posting link."""
-    _check_public_url(url)
     try:
-        with httpx.Client(headers=_HEADERS, follow_redirects=True, timeout=timeout) as client:
-            response = client.get(url)
+        # Follow redirects by hand so every hop is checked against the private-address
+        # rule, not only the first URL (a redirect could point at a local address).
+        with httpx.Client(headers=_HEADERS, follow_redirects=False, timeout=timeout) as client:
+            current = url
+            for _ in range(MAX_REDIRECTS + 1):
+                _check_public_url(current)
+                response = client.get(current)
+                if not response.is_redirect:
+                    break
+                current = urljoin(current, response.headers.get("location", ""))
+            else:
+                raise PostingFetchError("The link redirects too many times.")
     except httpx.HTTPError as exc:
         raise PostingFetchError(f"Could not open the link: {exc}") from exc
     if response.status_code in (401, 403):
