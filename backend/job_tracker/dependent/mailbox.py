@@ -32,7 +32,10 @@ def _snippet(msg: email.message.Message, limit: int = 400) -> str:
 def check_mailbox(days: int = 14, limit: int = 100) -> dict:
     if not (settings.imap_user and settings.imap_password):
         raise RuntimeError("Mailbox not configured. Set IMAP_HOST, IMAP_USER and IMAP_PASSWORD in .env.")
-    since = (datetime.now() - timedelta(days=days)).strftime("%d-%b-%Y")
+    # IMAP SINCE needs English month names; strftime("%b") follows the system language.
+    since_date = datetime.now() - timedelta(days=days)
+    months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    since = f"{since_date.day:02d}-{months[since_date.month - 1]}-{since_date.year}"
     results = []
     with imaplib.IMAP4_SSL(settings.imap_host) as imap:
         imap.login(settings.imap_user, settings.imap_password)
