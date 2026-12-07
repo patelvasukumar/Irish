@@ -1,3 +1,6 @@
+/**
+ * Android platform implementation: an Android-style button and the Android platform adapter.
+ */
 import React from 'react';
 
 import { Button, ButtonProps } from '@common/independent/Button';
