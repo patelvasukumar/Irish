@@ -1,4 +1,7 @@
 /**
+ * Entry point for shared UI components used by the screens. Picks the platform-specific Button, Card and TextField when one exists, and re-exports the common components.
+ */
+/**
  * The ONE place screens import UI components from.
  *
  * Each component is the common version unless the current platform folder
