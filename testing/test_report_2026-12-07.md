@@ -76,3 +76,12 @@ Retested through `/api/applications/{id}/open-portal` with a Maple Software logi
 **Result:** Verified fixed
 
 Found on 1 Dec with `https://job-boards.greenhouse.io/greenhouse/jobs/8214721`: the title was "Job Application for Software Engineer". Now the link is read through the Greenhouse JSON feed (`source: greenhouse`), and the result is title **Software Engineer**, company **Greenhouse**.
+
+### 8. Workday links return HTTP 429
+
+**Result:** **Still open**
+
+Retested the Mitel link from the 1 Dec report:
+`https://mitel.wd3.myworkdayjobs.com/mitelcareers/job/Ottawa/Junior-Full-Stack-Web-Developer_R013211?source=LinkedIn`
+
+The new Workday reader (`backend/text_recognition/independent/ats_links.py`) builds the `/wday/cxs/...` link, but the request still fails with "The job site returned HTTP 429." The message is also still the raw HTTP code, not "blocked, paste the text". Workaround: Text or Screenshot tab. See `docs/report/bug_report_2026-12-01_workday.md`.
