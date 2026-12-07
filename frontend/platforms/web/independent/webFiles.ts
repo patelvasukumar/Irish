@@ -1,3 +1,6 @@
+/**
+ * Web file helpers: the default API address, and downloading a file in the browser.
+ */
 /** Web-only file helpers (use browser APIs that do not exist on phones). */
 
 export function webDefaultApiUrl(): string {
