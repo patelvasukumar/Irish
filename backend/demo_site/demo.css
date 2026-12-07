@@ -24,3 +24,7 @@ ul[role=listbox].open { display: block; }
 li[role=option] { padding: 6px; cursor: pointer; }
 li[role=option]:hover { background: #ecfdf5; }
 [role=alert] { color: #b91c1c; margin-top: 12px; }
+.topbar .toplink { float: right; color: #fff; font-size: 15px; font-weight: 400; text-decoration: underline; }
+table.apps { width: 100%; border-collapse: collapse; margin-top: 10px; }
+table.apps th, table.apps td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #e5e7eb; }
+table.apps .status { background: #ecfdf5; color: #166534; padding: 3px 10px; border-radius: 999px; font-size: 14px; }

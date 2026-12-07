@@ -112,7 +112,16 @@ class Settings:
         _env("CREDENTIAL_KEY_FILE", str(ROOT_DIR / "configuration" / ".credential.key"))
     )
 
-    # ---- C7 Job tracker mailbox (read-only IMAP) ---------------------------
+    # ---- C7 Job tracker mailbox (read-only): Gmail API or IMAP ---------------
+    # auto = the Gmail API once you signed in (python -m scripts.setup_gmail), else IMAP | gmail_api | imap
+    mailbox_provider: str = _env("MAILBOX_PROVIDER", "auto").lower()
+    # Gmail API: the OAuth client file from Google Cloud Console, and the sign-in token (both git-ignored).
+    # (empty in .env = the default place in configuration/)
+    gmail_credentials_file: Path = Path(
+        _env("GMAIL_CREDENTIALS_FILE") or str(ROOT_DIR / "configuration" / "gmail_credentials.json")
+    )
+    gmail_token_file: Path = Path(_env("GMAIL_TOKEN_FILE") or str(ROOT_DIR / "configuration" / ".gmail_token.json"))
+    # IMAP: any mailbox with an app password
     imap_host: str = _env("IMAP_HOST", "imap.gmail.com")
     imap_user: str = _env("IMAP_USER")
     imap_password: str = _env("IMAP_PASSWORD")  # use an app password
@@ -143,6 +152,14 @@ class Settings:
     # After it finishes, the browser window stays open this long unless you close it (minutes).
     apply_keep_open_minutes: int = int(_env("APPLY_KEEP_OPEN_MINUTES", "120"))
     apply_max_pages: int = int(_env("APPLY_MAX_PAGES", "20"))
+
+    # ---- C7 Job site check: reads the status on the company's site (e.g. Workday Candidate Home) --
+    # Its own browser profile, so it never clashes with an apply-agent window. Never committed.
+    site_check_profile_dir: Path = Path(
+        _env("SITE_CHECK_PROFILE_DIR") or str(ROOT_DIR / "data" / "browser_profile_tracker")
+    )
+    # true = no window (it only reads); false = watch it work
+    site_check_headless: bool = _env("SITE_CHECK_HEADLESS", "true").lower() == "true"
 
     # ---- Google Cloud storage (optional) -----------------------------------
     # Every saved resume / cover letter is also copied to gs://<bucket>/resumes/ when this is set.

@@ -15,6 +15,7 @@ from backend.api.independent.schemas import (
 )
 from backend.job_tracker.dependent import tracker_service as svc
 from backend.job_tracker.dependent.mailbox import check_mailbox, mailbox_state
+from backend.job_tracker.dependent.site_checker import SiteCheckError, can_check, check_job_site
 
 router = APIRouter(prefix="/tracker", tags=["Job Application Tracker"])
 
@@ -41,6 +42,7 @@ def get_job(job_id: str):
     job = svc.get_job(job_id)
     if not job:
         raise HTTPException(404, "job not found")
+    job["site_check_possible"] = can_check(job)
     return job
 
 
@@ -62,6 +64,15 @@ def delete_job(job_id: str):
 @router.post("/emails", summary="Send one email to the tracker agent (used for the demo test email)")
 def ingest_email(body: EmailIn):
     return svc.ingest_email(body.subject, body.sender, body.snippet, body.received_at, body.link)
+
+
+@router.post("/jobs/{job_id}/check-site", summary="Read this job's status on the company's job site (C7 + C8)")
+async def check_site(job_id: str):
+    """Signs in with the saved login (only with permission), opens 'My applications' and reads the status."""
+    try:
+        return await run_in_threadpool(check_job_site, job_id)
+    except SiteCheckError as exc:
+        raise HTTPException(exc.status_code, str(exc)) from exc
 
 
 @router.patch("/emails/{email_id}", summary="Link an email to a different job")

@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>My Applications - Maple Software Careers</title>
+<link rel="stylesheet" href="demo.css"></head>
+<body>
+  <script>if (!sessionStorage.getItem('signedIn')) location.href = 'signin.html?next=applications.html';</script>
+  <div class="banner">Irish demo test site - Maple Software is not a real company. Nothing you send here leaves this computer.</div>
+  <div class="topbar">Maple Software <small>Careers</small></div>
+  <div class="page">
+    <h2>My Applications</h2>
+    <p class="meta">Signed in as <span id="who"></span> · made-up demo data</p>
+    <table class="apps">
+      <thead><tr><th>Job</th><th>Applied</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td>Junior Full Stack Developer</td><td>This week</td><td><span class="status">Interview scheduled</span></td></tr>
+        <tr><td>Senior Backend Developer</td><td>Last month</td><td><span class="status">Not selected</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <script>document.getElementById('who').textContent = sessionStorage.getItem('signedIn');</script>
+</body></html>

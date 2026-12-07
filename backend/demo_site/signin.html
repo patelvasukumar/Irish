@@ -20,7 +20,11 @@
       e.preventDefault();
       const ok = document.getElementById('email').value.trim().toLowerCase() === ACCOUNT.email &&
                  document.getElementById('pw').value === ACCOUNT.password;
-      if (ok) { sessionStorage.setItem('signedIn', document.getElementById('email').value); location.href = 'step1.html'; }
+      if (ok) {
+        sessionStorage.setItem('signedIn', document.getElementById('email').value);
+        const next = new URLSearchParams(location.search).get('next');
+        location.href = next && /^[a-z0-9]+\.html$/.test(next) ? next : 'step1.html';
+      }
       else document.getElementById('err').textContent = 'Wrong email or password';
     });
   </script>
