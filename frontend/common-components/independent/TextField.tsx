@@ -1,3 +1,6 @@
+/**
+ * Text input with a label, hint, error message, and single-line or multi-line modes.
+ */
 import React from 'react';
 import { StyleSheet, Text, TextInput, TextInputProps, View } from 'react-native';
 
