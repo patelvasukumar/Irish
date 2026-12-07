@@ -104,7 +104,7 @@ def health():
         if settings.tesseract_cmd:
             pytesseract.pytesseract.tesseract_cmd = settings.tesseract_cmd
         ocr = f"tesseract {pytesseract.get_tesseract_version()}"
-    except (ImportError, OCRUnavailable, Exception):  # noqa: BLE001
+    except Exception:  # noqa: BLE001 - OCR is optional: missing package, Tesseract or version error
         ocr = "not installed"
     return {
         "status": "ok",
