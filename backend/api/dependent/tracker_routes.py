@@ -15,6 +15,7 @@ from backend.api.independent.schemas import (
 )
 from backend.job_tracker.dependent import tracker_service as svc
 from backend.job_tracker.dependent.mailbox import check_mailbox
+from configuration.settings import settings
 
 router = APIRouter(prefix="/tracker", tags=["Job Application Tracker"])
 
@@ -103,7 +104,7 @@ def export_zip():
 @router.post("/success-action", summary="Option chosen after a job becomes Successful")
 def success_action(body: SuccessAction):
     if body.action == "save_zip":
-        return {"action": "save_zip", "download_url": "/api/tracker/export"}
+        return {"action": "save_zip", "download_url": f"{settings.api_prefix}/tracker/export"}
     if body.action == "stop_tracker":
         return {"action": "stop_tracker", "state": svc.set_enabled(False)}
     if not body.confirm:  # risk R10 - ask before deleting
