@@ -1,3 +1,6 @@
+/**
+ * Renders simple Markdown (headings, lists, bold and italic) as React Native views.
+ */
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
