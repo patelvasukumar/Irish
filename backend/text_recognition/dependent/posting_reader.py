@@ -46,6 +46,27 @@ def _check_public_url(url: str) -> None:
         raise PostingFetchError(f"Could not resolve host: {parsed.hostname}") from exc
 
 
+def _is_job_posting(value) -> bool:
+    types = value if isinstance(value, list) else [value]
+    return "JobPosting" in types
+
+
+def _as_text(value) -> str:
+    if isinstance(value, str):
+        return value
+    if isinstance(value, list):
+        return " ".join(_as_text(v) for v in value)
+    return ""
+
+
+def _org_name(value) -> str:
+    if isinstance(value, list):
+        value = value[0] if value else None
+    if isinstance(value, dict):
+        return _as_text(value.get("name"))
+    return _as_text(value)
+
+
 def _from_json_ld(soup: BeautifulSoup) -> str | None:
     """Many job boards embed a schema.org JobPosting - use it when present."""
     for tag in soup.find_all("script", type="application/ld+json"):
@@ -55,13 +76,14 @@ def _from_json_ld(soup: BeautifulSoup) -> str | None:
             continue
         items = data if isinstance(data, list) else data.get("@graph", [data]) if isinstance(data, dict) else []
         for item in items:
-            if isinstance(item, dict) and item.get("@type") == "JobPosting":
-                desc = BeautifulSoup(item.get("description", ""), "html.parser").get_text("\n")
-                org = (item.get("hiringOrganization") or {}).get("name", "")
+            if isinstance(item, dict) and _is_job_posting(item.get("@type")):
+                desc = BeautifulSoup(_as_text(item.get("description")), "html.parser").get_text("\n")
+                org = _org_name(item.get("hiringOrganization"))
                 loc = item.get("jobLocation") or {}
                 if isinstance(loc, list):
                     loc = loc[0] if loc else {}
-                addr = (loc.get("address") or {}) if isinstance(loc, dict) else {}
+                addr = loc.get("address") if isinstance(loc, dict) else None
+                addr = addr if isinstance(addr, dict) else {}
                 place = ", ".join(
                     x for x in [addr.get("addressLocality"), addr.get("addressRegion")] if x
                 )
