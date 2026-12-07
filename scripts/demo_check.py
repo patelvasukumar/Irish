@@ -6,8 +6,9 @@ Check every AI component on THIS computer before the demo (the backend must be r
 
 It walks the demo script once through the API - screenshot (C3), link (C1),
 match + graph (C1 + C4), tailored resume (C2), save to history, job tracker
-email (C7) - prints OK / WARN / FAIL for each step, and deletes what it
-created. Use --keep to keep the data, --url for another backend address.
+email (C7), job site check on the demo website (C7 + C8) - prints OK / WARN /
+FAIL for each step, and deletes what it created. Use --keep to keep the data,
+--url for another backend address, --no-browser to skip the browser step.
 """
 from __future__ import annotations
 
@@ -33,10 +34,11 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--url", default="http://127.0.0.1:8000", help="backend address")
     parser.add_argument("--keep", action="store_true", help="keep the resume, postings and job it creates")
+    parser.add_argument("--no-browser", action="store_true", help="skip the job site check (opens a browser)")
     args = parser.parse_args()
     base = args.url.rstrip("/")
     api = httpx.Client(base_url=base + "/api", timeout=180)
-    created: dict[str, list[str]] = {"resumes": [], "postings": [], "jobs": [], "history": []}
+    created: dict[str, list[str]] = {"resumes": [], "postings": [], "jobs": [], "history": [], "credentials": []}
 
     try:
         health = api.get("/health").json()
@@ -50,6 +52,9 @@ def main() -> int:
     report("C4 graph", "OK" if health["graph"] == "neo4j" else "WARN",
            health["graph"] + ("" if health["graph"] == "neo4j" else " (start Neo4j to use the real graph)"))
     report("C5 data store", "OK", health["database"])
+    report("C7 mailbox", "OK" if health["mailbox"].startswith("connected") else "WARN", health["mailbox"])
+    emb = health.get("embeddings", "off")
+    report("Semantic match", "OK" if emb.startswith("on") else "WARN", emb)
 
     try:
         # C3: job posting from a screenshot (demo step 3)
@@ -114,10 +119,32 @@ def main() -> int:
         report("C7 tracker", "OK" if ok else "FAIL",
                f"status -> {e.get('status')} (sorted by {e.get('classified_by', 'rules')})")
 
+        # Job site check (C7 + C8): sign in to the demo website and read the status there
+        if args.no_browser:
+            report("C7+C8 job site", "WARN", "skipped (--no-browser)")
+        else:
+            site = f"{base}/demo-site/"
+            cred = api.post("/credentials", json={
+                "company": "Maple Software (demo check)", "site_url": site, "username": "demo@maplesoftware.test",
+                "password": "IrishDemo-2026", "permission_to_apply": True}).json()
+            created["credentials"].append(cred["id"])
+            job = api.post("/tracker/jobs", json={"title": "Junior Full Stack Developer",
+                                                 "company": "Maple Software (demo check)", "url": site}).json()
+            created["jobs"].append(job["id"])
+            r = api.post(f"/tracker/jobs/{job['id']}/check-site")
+            if r.status_code == 200:
+                c = r.json()
+                ok = c["status"] == "Interview in progress"
+                report("C7+C8 job site", "OK" if ok else "FAIL",
+                       f"signed in, the site says \"{c['site_check'].get('status_on_site')}\" -> {c['status']}")
+            else:
+                state = "WARN" if r.status_code == 503 else "FAIL"
+                report("C7+C8 job site", state, r.json().get("detail", r.text)[:200])
+
         stats = api.get("/graph/stats").json()
         report("C4 graph size", "OK", f"{stats.get('skills')} skills, {stats.get('relations')} relations, "
                f"{stats.get('postings_learned')} postings learned")
-        creds = api.get("/credentials").json()
+        creds = [c for c in api.get("/credentials").json() if c["id"] not in created["credentials"]]
         report("C8 logins", "OK", f"{len(creds)} saved login(s); demo site: {base}/demo-site/")
     finally:
         if not args.keep:
@@ -129,6 +156,8 @@ def main() -> int:
                 api.delete(f"/resumes/{rid}")
             for name in created["history"]:
                 api.delete("/history", params={"target": name})
+            for cid in created["credentials"]:
+                api.delete(f"/credentials/{cid}")
 
     failed = [r for r in results if r[1] == "FAIL"]
     warned = [r for r in results if r[1] == "WARN"]

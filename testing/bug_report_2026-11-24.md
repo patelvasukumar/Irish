@@ -32,4 +32,4 @@
 ## Already fixed, and setup notes
 - Fixed: company name read wrongly from postings ("join our payments platform team" became the company; "Shopify - Ottawa, ON" was missed). Fixed in commit 8dba7eb on kavyavasani.
 - Not a bug: tailored resumes come from the offline template because Ollama is not running, so tailoring instructions are ignored. Start Ollama (`ollama pull llama3.2`) or use Groq/Gemini to test real AI rewriting.
-- Not a bug: the Claude app's built-in browser blocks :8081 -> :8000 calls; in Chrome the app reaches the backend normally (CORS allows all origins).
+- Not a bug: an embedded preview browser blocks :8081 -> :8000 calls; in Chrome the app reaches the backend normally (CORS allows all origins).
