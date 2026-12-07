@@ -1,3 +1,6 @@
+/**
+ * iOS platform implementation: an iOS text field and the iOS platform adapter.
+ */
 import React from 'react';
 
 import type { PlatformAdapter } from '@common/independent/PlatformAdapter';
