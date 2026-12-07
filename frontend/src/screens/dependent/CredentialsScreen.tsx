@@ -1,3 +1,6 @@
+/**
+ * Logins screen: lists saved company logins, and lets you add, edit or delete a login, and allow or stop Irish from applying on each site.
+ */
 /** Credential manager (C8, demo step 7). Passwords are never shown or sent back. */
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useCallback, useState } from 'react';
