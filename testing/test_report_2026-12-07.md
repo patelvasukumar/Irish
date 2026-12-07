@@ -85,3 +85,16 @@ Retested the Mitel link from the 1 Dec report:
 `https://mitel.wd3.myworkdayjobs.com/mitelcareers/job/Ottawa/Junior-Full-Stack-Web-Developer_R013211?source=LinkedIn`
 
 The new Workday reader (`backend/text_recognition/independent/ats_links.py`) builds the `/wday/cxs/...` link, but the request still fails with "The job site returned HTTP 429." The message is also still the raw HTTP code, not "blocked, paste the text". Workaround: Text or Screenshot tab. See `docs/report/bug_report_2026-12-01_workday.md`.
+
+### 9. Auto-apply (C9) on a real job site
+
+**Result:** Works up to sign-in; waits for the user as designed
+
+The 1 Dec report said **Open job portal to apply** only opened the link. Now `/api/apply-agent/status` says "Ready" (Chrome found).
+
+Tested with a Deloitte posting (`careers.deloitte.ca`, SAP SuccessFactors):
+- The agent opened a new Chrome window on the job site.
+- It detected the sign-in page and switched to **"Your turn in the browser"**: "The site wants you to sign in. Sign in in the browser window, then press Continue."
+- After I signed in, the application page loaded ("Sign Out" visible), ready for **Continue** in step 5.
+
+Note: SuccessFactors is not one of the sites the README lists as best supported (Workday, Greenhouse, Lever), so field filling there needs checking section by section. Nothing was submitted during the test.
