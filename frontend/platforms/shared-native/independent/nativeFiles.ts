@@ -1,4 +1,7 @@
 /**
+ * Native file helpers for Android and iOS: finds the laptop address from Expo, attaches picked files to uploads, and saves downloads.
+ */
+/**
  * File helpers shared by Android and iOS (both use expo-file-system + sharing).
  */
 import Constants from 'expo-constants';
