@@ -4,12 +4,15 @@
 
 **AI-Powered Resume Tailoring and Job Application Agent** — CST8327 Group #1 (Lab 010)
 
-main -> managed by Vasu Patel
+`main` is managed by Vasu Patel. Each member works on their own branch:
 
-Member Branch:
-Vasu Patel -> vasupatel Personal Branch
-CP -> chaitanyapatel
-Kavya Vasani -> kavyavasani
+| Member | Branch | Main area of work |
+|---|---|---|
+| Vasu Patel | `vasupatel` | Main logical part: backend logic and AI components |
+| Chaitanya Patel | `chaitanya` | Screens and common components |
+| Kavya Vasani | `kavyavasani` | Testing all components and the full flow |
+| Harpreet Singh | `harpreet` | Fixing the problems found in testing |
+| Dhruv Malan | `dhruv` | Documents, screenshots and the demo recording |
 
 ---
 
@@ -27,9 +30,12 @@ Kavya Vasani -> kavyavasani
 | Graph RAG: Neo4j (C4) | ✅ Ready — used when `NEO4J_URI` is set (`python -m scripts.setup_neo4j`), in-memory skill graph otherwise; learns from saved job postings |
 | Image recognition (C3) | ✅ Working — portable Tesseract 5.4 inside the project (`tools/tesseract`, found automatically); job postings from screenshots, resumes from photos and scanned PDFs |
 | Email sorting with the LLM (C7 + C2) | ✅ Rules first, the configured LLM decides when the rules are unsure (`EMAIL_CLASSIFIER`) |
+| Gmail API mailbox (C7) | ✅ Read-only Gmail through the Gmail API (`python -m scripts.setup_gmail`), IMAP still works |
+| Job site check (C7 + C8) | ✅ **Check job site** on a job: signs in with the saved login, opens "My applications" / Workday *Candidate Home*, reads the status |
 | Claude API (C2) | ✅ Optional provider `claude` (the model named in the proposal), next to Ollama / Groq / Gemini |
 | Demo test website (C8) | ✅ `http://127.0.0.1:8000/demo-site/` — made-up company with a test login for demo step 7 |
 | Demo check | ✅ `python -m scripts.demo_check` checks every component on this computer before the demo |
+| Browser test of the demo | ✅ `python -m testing.e2e.run_browser_demo` clicks through every demo step in a real browser, twice in a row |
 
 ## Components
 
@@ -41,7 +47,7 @@ Kavya Vasani -> kavyavasani
 | C4 | Graph RAG | `backend/graph_rag` | Neo4j when configured, in-memory skill graph otherwise; learns skills asked together from saved postings |
 | C5 | Data store | `backend/storage` | PostgreSQL (`DATABASE_URL`), local JSON file fallback |
 | — | Semantic match | `backend/semantic_match` | fastembed `bge-small-en-v1.5` (free, offline) + pgvector, in-app search fallback |
-| C7 | Job tracker agent | `backend/job_tracker` | Rules + LLM email sorting, read-only IMAP mailbox checked on a schedule |
+| C7 | Job tracker agent | `backend/job_tracker` | Rules + LLM email sorting; read-only Gmail API (or IMAP) mailbox checked on a schedule; status read from the company's job site |
 | C8 | Credential manager | `backend/credential_manager` | Fernet-encrypted logins, local key file only |
 | C9 | Apply agent | `backend/apply_agent` | Playwright in a visible Chrome / Edge window; rule-based field matching, free LLM only for long written questions |
 | — | Profile form | `backend/profile` | Builds a resume when the user has none |
@@ -54,7 +60,7 @@ Every code folder has `independent/` (pure functions/classes, testable alone) an
 cd Irish
 python -m venv .venv
 .venv\Scripts\activate
-pip install -r requirements.txt
+pip install -r requirements.txt   # run it again after every pull: new parts add packages
 copy .env.example .env          # then edit .env if needed
 uvicorn backend.main:app --reload
 ```
@@ -110,9 +116,25 @@ Empty `DATABASE_URL` again to go back to the JSON file.
 
 ### Job tracker agent and mailbox (C7)
 
-Set `IMAP_USER` and `IMAP_PASSWORD` (a Gmail **app password**) in `.env`. The agent then checks the mailbox by itself
-every `MAILBOX_CHECK_MINUTES` (default 30) while the backend runs, and also when you press **Check mailbox**. The mailbox
-is opened read-only, so nothing is marked as read, moved or deleted.
+The agent reads one mailbox, **read-only**, in one of two ways (`MAILBOX_PROVIDER=auto` picks the Gmail API once you
+have signed in, else IMAP):
+
+**Gmail API (the proposal's way).** Irish asks Google only for `gmail.readonly`: it can read emails but can never send,
+change, label or delete one.
+
+1. Google Cloud Console → *APIs & Services* → enable the **Gmail API**.
+2. *OAuth consent screen*: External, add your Gmail address as a test user.
+3. *Credentials* → *Create credentials* → *OAuth client ID* → **Desktop app** → download the JSON and save it as
+   `configuration/gmail_credentials.json` (git-ignored).
+4. `python -m scripts.setup_gmail` — a browser window opens; sign in and allow read-only access. The token is saved in
+   `configuration/.gmail_token.json` (git-ignored). To stop it, delete that file or remove Irish at
+   https://myaccount.google.com/permissions.
+
+**IMAP.** Set `IMAP_USER` and `IMAP_PASSWORD` (a Gmail **app password**) in `.env`. The mailbox is opened read-only,
+so nothing is marked as read, moved or deleted.
+
+Either way the agent checks the mailbox by itself every `MAILBOX_CHECK_MINUTES` (default 30) while the backend runs,
+and also when you press **Check mailbox**. `GET /api/health` shows `"mailbox": "connected (Gmail API, read-only)"`.
 
 - HTML-only emails (Workday, Greenhouse) are read as text to find the status.
 - The company comes from the sender, including Workday senders such as `Maple @ Workday <maple@myworkday.com>`.
@@ -133,6 +155,22 @@ An email with no job words at all is never sent to the model. Set in `.env`:
 
 The job's page shows "Sorted by AI (ollama:llama3.2)" next to an email the model sorted.
 
+### Job site check (C7 + C8)
+
+Flow step 9 of the proposal: besides the emails, the agent can look at the application on the company's own website.
+On a job's page in the Tracker, **Check job site**:
+
+1. Works only for a job with a link, and only with a saved login for that site **with permission** (Logins).
+2. Opens the site in its own invisible browser (profile `data/browser_profile_tracker/`, git-ignored), signs in with
+   the saved login and opens the list of your applications: Workday's *Candidate Home* (`…/userHome`), or the site's
+   "My applications" link.
+3. Finds this job's row, reads its status ("In Review", "Interview scheduled", "Not selected", "Offer" …) and moves the
+   tracker status **forward only** — the same rule as for emails. The job page shows what the site said and when.
+
+It only reads: it never presses Submit, changes the account or creates one. A CAPTCHA or a sign-in code stops the
+check (risk R12) — the email agent still follows the job. `SITE_CHECK_HEADLESS=false` shows the window.
+The demo website has a **My applications** page for this (step 7 of the demo script).
+
 ### Skill graph setup (C4, Neo4j)
 
 Optional — without it the same graph runs in memory.
@@ -148,6 +186,7 @@ job posting you add as `(:Posting)-[:NEEDS]->(:Skill)`. From the postings it lea
 
 - **Skills asked together** — when 2 or more postings ask for both a skill you are missing and one you have, the match
   shows it as a related skill ("asked together in 3 job postings"), and the resume writer may highlight it.
+  The same job saved more than once (read again, or once from its link and once as text) counts as **one** posting.
 - **New job titles** — a title that is not in the seed data gets the skills its postings ask for most.
 
 If Neo4j stops answering while the app runs, each question falls back to the in-memory graph, so matching and
@@ -184,7 +223,10 @@ Compares resumes and postings by **meaning**, not exact words ("ML engineer" mat
 - **Duplicate posting / already applied** — `GET /postings/{id}/duplicates`
 - **Similar past applications and their outcome** — `GET /tracker/jobs/{id}/similar`
 
-The model (`BAAI/bge-small-en-v1.5`, ~130 MB) downloads once into `data/embedding_model/` on first use and then runs offline.
+The model (`BAAI/bge-small-en-v1.5`, ~130 MB) downloads once into `data/embedding_model/` and then runs offline. It loads
+in the background when the backend starts, so no request waits for it. If it cannot be downloaded (no internet, a
+blocked network), the app carries on without the meaning-based extras and Settings shows why; it tries again after
+10 minutes. The "already applied" warning still works then, by matching the link or the company and job title.
 With PostgreSQL + the pgvector extension, vectors are stored in a `vector` column with an HNSW index;
 otherwise they are kept in the normal store and searched in the app. Set `EMBEDDINGS_ENABLED=false` to turn it off.
 
@@ -317,6 +359,7 @@ Details: [frontend/README.md](frontend/README.md).
 | Saved answers (reused by the apply agent) | `GET /apply-answers`, `PUT/DELETE /apply-answers/{id}` |
 | Tracker list, filters, details, status | `GET /tracker/jobs`, `GET/PATCH /tracker/jobs/{id}` |
 | Test email / mailbox check | `POST /tracker/emails`, `POST /tracker/check-mailbox` |
+| Read the status on the company's job site | `POST /tracker/jobs/{id}/check-site` |
 | After "Successful" | `POST /tracker/success-action` (delete_history / save_zip / stop_tracker), `GET /tracker/export` |
 | Credential manager | `GET/POST /credentials`, `PATCH/DELETE /credentials/{id}` |
 | Profile form | `GET/PUT /profile`, `GET /profile/resume-preview` |
@@ -334,6 +377,7 @@ python -m scripts.export_neo4j_seed                      # writes database/neo4j
 python -m scripts.setup_postgres --migrate               # PostgreSQL database + tables + copy JSON data
 python -m scripts.setup_tesseract                        # Tesseract OCR into tools/tesseract (C3)
 python -m scripts.demo_check                             # check every component before the demo
+python -m scripts.setup_gmail                            # sign in to Gmail once, read-only (C7)
 python -m scripts.make_demo_screenshot                   # redraw data/postings/sample_posting_screenshot.png
 ```
 
@@ -343,11 +387,22 @@ python -m scripts.make_demo_screenshot                   # redraw data/postings/
 python -m pytest testing/unit_tests -q
 ```
 
-137 tests (latest run: [testing/text/test_results_2026-12-04.md](testing/text/test_results_2026-12-04.md)).
+158 tests (latest run: [testing/text/test_results_2026-12-07.md](testing/text/test_results_2026-12-07.md)).
 Tests use a temporary data folder and the offline `stub` LLM, so they never touch your real data or need a model.
 The apply agent tests run a real, invisible browser against a fake Workday-style site in
 `testing/unit_tests/fake_portal/` (skipped when no browser is installed).
 To also test the PostgreSQL store, set `$env:TEST_DATABASE_URL = "postgresql://postgres:PASSWORD@localhost:5432/irish_test"` (a throwaway database).
+
+**Browser test of the whole demo** (proposal B10: "all demo steps pass twice in a row"). With the web app running
+(`python -m start.web`):
+
+```powershell
+python -m testing.e2e.run_browser_demo --shots testing/photo/<date>
+```
+
+It starts its own backend on port 8010 with an empty temporary data folder (your tracker, logins and history are never
+touched), clicks through Logins, Profile, Tailor, the apply agent, the Tracker, the job site check, a screenshot posting,
+Settings and the phone layout, and prints PASS / FAIL for each of the 25 checks, two rounds in a row.
 
 ## Folder structure
 
@@ -363,7 +418,7 @@ Irish/
                      image_recognition/ (C3), graph_rag/ (C4), storage/ (C5),
                      job_tracker/ (C7), credential_manager/ (C8), apply_agent/ (C9), profile/,
                      demo_site/ (test website for the demo)
-  testing/           photo/  video/  text/  unit_tests/
+  testing/           photo/  video/  text/  unit_tests/  e2e/ (browser test of the demo)
   history/           saved resumes (local only, git-ignored)
   database/          postgres_schema.sql (C5) and neo4j_seed.cypher (C4)
   scripts/           utilities (setup_tesseract, demo_check, setup_neo4j, setup_postgres ...)
@@ -378,7 +433,9 @@ Irish/
 - The app never opens a site or applies without the user's permission for that site.
 - The apply agent never presses Submit, accepts terms or creates an account without the user; passwords are never
   sent to the AI model and never shown in the app.
-- The mailbox is opened read-only; only subject, sender, time and link are saved (R9). Emails with no job words are
+- The mailbox is opened read-only (Gmail API scope `gmail.readonly`, or IMAP read-only); only subject, sender, time
+  and link are saved (R9).
+- The job site check only reads, and only on sites you gave permission for. Emails with no job words are
   never sent to an AI model; `EMAIL_CLASSIFIER=rules` keeps every email on the laptop.
 - Job links to private/local network addresses are refused.
 
