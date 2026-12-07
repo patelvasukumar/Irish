@@ -1,4 +1,7 @@
 /**
+ * Theme values: colours, spacing, radius, font sizes, shadows, and the colours for each job status.
+ */
+/**
  * Irish design tokens. Colours come from the app logo (green + mint).
  * Every common component reads from here, so one change restyles all platforms.
  */
