@@ -21,3 +21,12 @@
 | 10 | Chrome shows "--no-sandbox" warning bar during auto-apply | Low (cosmetic) |
 
 ## Details
+
+### 1. Automated tests after pulling the 4-7 Dec work
+
+**Result:** Pass
+
+- `python -m pytest testing/unit_tests -q`: **158 passed, 5 skipped**. The skipped tests need `TEST_DATABASE_URL` (PostgreSQL).
+- `npm test` in `frontend/` (new Jest tests): **6 suites, 38 tests passed**.
+- `npx tsc --noEmit`: no type errors.
+- New Python packages installed from `requirements.txt`: playwright, neo4j, google-cloud-storage, google-api-python-client, google-auth-oauthlib.
