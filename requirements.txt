@@ -30,3 +30,7 @@ pytest>=8.0
 
 # Google Cloud copy of saved resumes (used when GCS_BUCKET is set)
 google-cloud-storage>=2.18
+
+# C7 Job tracker - read-only Gmail through the Gmail API (python -m scripts.setup_gmail)
+google-api-python-client>=2.150
+google-auth-oauthlib>=1.2
