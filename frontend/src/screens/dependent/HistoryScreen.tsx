@@ -253,19 +253,19 @@ export default function HistoryScreen() {
         {[
           {
             label: 'Saved resumes',
-            value: data ? totalFiles : '—',
+            value: data ? totalFiles : 'â€”',
             icon: 'documents-outline' as const,
           },
           {
             label: 'Companies',
-            value: data ? totalCompanies : '—',
+            value: data ? totalCompanies : 'â€”',
             icon: 'business-outline' as const,
           },
           {
             label: 'Storage used',
             value: data
               ? formatBytes(totalStorage)
-              : '—',
+              : 'â€”',
             icon: 'server-outline' as const,
           },
         ].map((item) => (
@@ -338,7 +338,7 @@ export default function HistoryScreen() {
 
               <View style={{ flex: 1, gap: 3 }}>
                 <Text style={styles.formatCount}>
-                  {data ? item.count : '—'}
+                  {data ? item.count : 'â€”'}
                 </Text>
 
                 <Muted>{item.label} files</Muted>
@@ -396,7 +396,7 @@ export default function HistoryScreen() {
           })}
         </View>
 
-        {(search || formatFilter !== 'all') && (
+        {(search.trim().length > 0 || formatFilter !== 'all') && (
           <Button
             title="Clear filters"
             icon="close-circle-outline"
@@ -424,7 +424,7 @@ export default function HistoryScreen() {
           <Text style={styles.resultText}>
             {data
               ? `${filteredItems.length} files`
-              : '—'}
+              : 'â€”'}
           </Text>
         </View>
       </View>
