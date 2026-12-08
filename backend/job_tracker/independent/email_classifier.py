@@ -18,34 +18,47 @@ class JobStatus(str, Enum):
     SUCCESSFUL = "Successful"
 
 
+# English and French (jobs in Canada: employers in Quebec write in French). ["'’] covers
+# both apostrophes ("n'a" and "n’a"); accents are written as they appear in the emails.
 _RULES: list[tuple[JobStatus, list[str]]] = [
     (JobStatus.SUCCESSFUL, [
         r"\boffer letter\b", r"\bpleased to offer\b", r"\bjob offer\b", r"\boffer of employment\b",
         r"\bwelcome (to|aboard)\b", r"\bcongratulations\b.*\b(offer|position|role)\b",
+        r"\blettre d['’]offre\b", r"\boffre d['’]embauche\b", r"\b(heureux|heureuse|plaisir) de vous offrir\b",
+        r"\bbienvenue dans l['’][ée]quipe\b", r"\bf[ée]licitations\b.*\b(offre|poste)\b",
     ]),
     (JobStatus.REJECTED, [
         r"\bunfortunately\b", r"\bnot (be )?mov(e|ing) forward\b", r"\bother candidates\b",
         r"\bnot been selected\b", r"\bnot selected\b", r"\bregret to inform\b",
         r"\bposition has been filled\b", r"\bdecided to pursue\b", r"\bwill not be proceeding\b",
+        r"\bmalheureusement\b", r"\bregret de vous informer\b", r"\bpas (été )?retenue?s?\b",
+        r"\bd['’]autres candidat(e|ure)?s\b", r"\bposte (a été|est) (comblé|pourvu)\b",
+        r"\bne (pas )?donner suite\b", r"\bne donnerons pas suite\b",
     ]),
     (JobStatus.INTERVIEW, [
         r"\binterview\b", r"\bschedule (a )?(call|time|meeting)\b", r"\bphone screen\b",
         r"\bnext steps?\b", r"\bassessment\b", r"\bcoding challenge\b", r"\bavailability\b",
+        r"\bentrevue\b", r"\bentretien\b", r"\bprochaines? [ée]tapes?\b", r"\bvos disponibilit[ée]s\b",
     ]),
     (JobStatus.APPLIED, [
         r"\bthank you for (applying|your application|your interest)\b", r"\bapplication (has been )?received\b",
         r"\bwe (have )?received your application\b", r"\bapplication submitted\b",
-        r"\bsuccessfully applied\b", r"\bapplication confirmation\b",
+        r"\bsuccessfully applied\b", r"\bapplication confirmation\b", r"\byour application was sent\b",
+        r"\bmerci (d['’]avoir postul[ée]|pour votre candidature|de votre int[ée]r[eê]t)\b",
+        r"\b(avons|a) (bien )?re[çc]u votre candidature\b", r"\bcandidature (a bien été )?re[çc]ue\b",
+        r"\baccus[ée] de r[ée]ception\b",
     ]),
 ]
 
 _JOB_HINTS = re.compile(
     r"(?i)\b(application|applied|applying|candidate|position|role|recruit|recruiter|hiring|"
-    r"interview|offer|talent acquisition|career|job)\b"
+    r"interview|offer|talent acquisition|career|job|"
+    # French: singular words only, so job alerts ("nouveaux emplois", "offres d'emploi") stay out
+    r"candidature|postul[ée]e?|poste|recrutement|entrevue|entretien)\b"
 )
 _ATS_SENDERS = re.compile(
     r"(?i)(workday|myworkday|greenhouse|lever\.co|smartrecruiters|icims|taleo|successfactors|"
-    r"jobvite|ashbyhq|bamboohr|indeed|linkedin|workable|recruit|talent|careers?|hr@|jobs@)"
+    r"jobvite|ashbyhq|bamboohr|indeed|linkedin|workable|recruit|talent|careers?|carrieres?|emplois?@|hr@|rh@|jobs@)"
 )
 
 # Order matters: a status can only move "forward" automatically.
@@ -80,16 +93,40 @@ def classify_email(subject: str, sender: str, snippet: str = "") -> dict:
 
 _ATS_DOMAINS = {"myworkday", "workday", "greenhouse", "lever", "icims", "smartrecruiters", "ashbyhq",
                 "successfactors", "taleo", "jobvite", "bamboohr", "workable"}
+# Job boards send mail about jobs at OTHER companies: their own name is never the employer.
+_JOB_BOARDS = {"linkedin", "indeed", "glassdoor", "ziprecruiter", "monster", "jobbank", "workopolis",
+               "simplyhired", "eluta", "talent", "wellfound"}
+_EMPLOYER_IN_SUBJECT = re.compile(
+    r"(?:sent to|viewed by|submitted to|received by|from|at|with|chez)\s+"
+    r"([A-Z][\w&.'’-]*(?:\s+(?:[A-Z][\w&.'’-]*|&|and|of))*)"
+)
 _MAIL_DOMAINS = {"gmail", "outlook", "hotmail", "yahoo", "live", "icloud", "proton", "protonmail"}
 _NO_NAME = re.compile(r"(?i)^(no-?reply|do-?not-?reply|notifications?|jobs|careers|talent|recruiting|hr|info)$")
 
 
-def guess_company_from_sender(sender: str) -> str | None:
+def company_from_job_board(subject: str) -> str | None:
+    """'Your application was sent to Maple Software' (LinkedIn) -> 'Maple Software'."""
+    m = _EMPLOYER_IN_SUBJECT.search(subject or "")
+    if not m:
+        return None
+    name = re.sub(r"(?i)\s+(for|-|–)\s.*$", "", m.group(1)).strip(" .,-")
+    return name if name.lower() not in _JOB_BOARDS else None
+
+
+def is_job_board(sender: str) -> bool:
+    addr = re.search(r"@([\w-]+)\.", sender or "")
+    return bool(addr) and addr.group(1).lower() in _JOB_BOARDS
+
+
+def guess_company_from_sender(sender: str, subject: str = "") -> str | None:
     """
     'Shopify Careers <no-reply@shopify.com>'           -> 'Shopify'
     'Maple Software @ Workday <maple@myworkday.com>'   -> 'Maple Software'
     'Workday <maple@myworkday.com>'                    -> 'Maple'  (the Workday tenant)
+    'LinkedIn <jobs-noreply@linkedin.com>' + subject   -> the company named in the subject
     """
+    if is_job_board(sender):
+        return company_from_job_board(subject)
     addr = re.search(r"([\w.+-]+)@([\w-]+)\.", sender or "")
     if addr and addr.group(2).lower() in _MAIL_DOMAINS:
         return None  # a person writing from a personal mailbox: the name is not a company
@@ -133,10 +170,12 @@ def same_company(a: str | None, b: str | None) -> bool:
 
 
 _TITLE_PATTERNS = [
+    r"(?i)\binterview (?:with|at) .+? [-:\u2013|] (?P<t>.+?)$",
     r"(?i)\bapplying (?:to|for) (?:the )?(?:position of )?(?P<t>.+?)(?: position| role| job)?(?: at | with | - |$)",
     r"(?i)\bapplication (?:for|to) (?:the )?(?:position of )?(?P<t>.+?)(?: position| role| job)?(?: at | with | - |$)",
     r"(?i)\binterview(?: invitation| request)?(?: for)?\s*[-:\u2013]\s*(?P<t>.+?)(?: at | with | - |$)",
     r"(?i)^(?P<t>.+?)\s*[-:\u2013|]\s*(?:your )?application\b",
+    r"(?i)\bfor (?:the )?(?P<t>[\w /&+#.-]{3,80}?) (?:position|role)\b",
 ]
 
 

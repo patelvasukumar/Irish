@@ -141,3 +141,52 @@ def test_mailbox_check_updates_the_status_and_saves_a_link(monkeypatch):
     assert again["job_emails"] == 0
     state = client.get("/api/tracker/state").json()["mailbox"]
     assert state["last_result"] == {"checked": 1, "job_emails": 0} and state["last_error"] is None
+
+
+# ---- 8 Dec 2026: French emails, job boards, recruiter mail -----------------------------------
+def test_french_emails_from_quebec_employers_are_sorted():
+    from backend.job_tracker.independent.email_classifier import classify_email
+
+    def status(subject, sender, snippet):
+        r = classify_email(subject, sender, snippet)
+        return r["status"].value if r["is_job"] and r["status"] else None
+
+    assert status("Mise à jour de votre candidature", "Desjardins <emplois@desjardins.com>",
+                  "Nous avons le regret de vous informer que votre candidature n’a pas été retenue.") == "Rejected"
+    assert status("Invitation à une entrevue", "Desjardins <emplois@desjardins.com>", "") == "Interview in progress"
+    assert status("Merci d'avoir postulé", "Banque Nationale <carrieres@bnc.ca>",
+                  "Nous avons bien reçu votre candidature.") == "Applied"
+    assert status("Félicitations !", "Desjardins <rh@desjardins.com>",
+                  "Nous avons le plaisir de vous offrir le poste de développeur.") == "Successful"
+    # French job alerts and shop mail are not applications
+    assert not classify_email("Nouveaux emplois pour vous", "Jobboom <alertes@jobboom.com>",
+                              "Voici les offres d'emploi du jour.")["is_job"]
+    assert not classify_email("Votre commande", "SAQ <info@saq.com>", "Malheureusement, elle est en retard.")["is_job"]
+
+
+def test_job_board_mail_names_the_employer_not_the_board():
+    sender = "LinkedIn <jobs-noreply@linkedin.com>"
+    assert guess_company_from_sender(sender, "Your application was sent to Quillfeather Robotics") == "Quillfeather Robotics"
+    assert guess_company_from_sender(sender, "Software Developer jobs in Ottawa") is None
+    r = client.post("/api/tracker/emails", json={"subject": "Your application was sent to Quillfeather Robotics",
+                                                 "sender": sender, "snippet": "Junior Developer"}).json()
+    assert r["job_created"] and r["status"] == "Applied"
+    job = client.get(f"/api/tracker/jobs/{r['job_id']}").json()
+    assert job["company"] == "Quillfeather Robotics"
+
+
+def test_unsure_email_does_not_add_a_job_without_an_ai_model():
+    before = len(client.get("/api/tracker/jobs").json()["jobs"])
+    r = client.post("/api/tracker/emails", json={
+        "subject": "Exciting opportunity: Senior Engineer role", "sender": "Jane Recruiter <jane@talentfirm.com>",
+        "snippet": "I came across your profile and think you would be a great fit."}).json()
+    assert r["is_job"] is False and "no job added" in r["skipped"]
+    assert len(client.get("/api/tracker/jobs").json()["jobs"]) == before
+
+
+def test_only_web_links_are_kept_for_an_email():
+    r = client.post("/api/tracker/emails", json={
+        "subject": "Thank you for applying to Linkcheck Developer", "sender": "Linkcheck <jobs@linkcheck.ca>",
+        "link": "javascript:alert(1)"}).json()
+    email = client.get(f"/api/tracker/jobs/{r['job_id']}").json()["emails"][-1]
+    assert email["link"] is None

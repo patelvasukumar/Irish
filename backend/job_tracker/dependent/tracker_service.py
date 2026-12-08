@@ -189,10 +189,15 @@ def ingest_email(subject: str, sender: str, snippet: str = "", received_at: str 
     if not result["is_job"]:
         return {**result, "status": None}
 
-    company = guess_company_from_sender(sender)
+    company = guess_company_from_sender(sender, subject)
     title = title_from_subject(subject)
     job = _match_job(company, subject, snippet, title)
     created = False
+    if job is None and result["status"] is None and result.get("classified_by", "rules") == "rules":
+        # Only a hint of a job (recruiter mail, "your application was viewed") and no AI model
+        # to confirm it: no new tracker row for it. It still joins a job that is already there.
+        return {**result, "is_job": False, "status": None,
+                "skipped": "not sure it is about one of your applications - no job added"}
     if job is None:
         # The agent adds a job it does not know yet (flow step 10).
         job = add_job({"title": title or subject[:120], "company": company,
@@ -202,7 +207,9 @@ def ingest_email(subject: str, sender: str, snippet: str = "", received_at: str 
 
     # Only the link, time, subject and sender are saved - never the full body (R9).
     email_row = store.insert(EMAILS, {
-        "job_id": job["id"], "subject": subject, "sender": sender, "link": link,
+        "job_id": job["id"], "subject": subject, "sender": sender,
+        # Only a web link opens the email; anything else (javascript:, file:) is not kept.
+        "link": link if (link or "").lower().startswith(("https://", "http://")) else None,
         "message_id": message_id, "received_at": received_at or _now(),
         "detected_status": result["status"].value if result["status"] else None,
         "classified_by": result.get("classified_by", "rules"),
