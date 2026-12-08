@@ -14,7 +14,7 @@ export const colors = {
   border: '#E1E8E4',
 
   text: '#132C25',
-  textMuted: '#64748B',
+  textMuted: '#475569',
   textOnPrimary: '#FFFFFF',
 
   sidebar: '#102C25',
