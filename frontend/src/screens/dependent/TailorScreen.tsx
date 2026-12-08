@@ -361,6 +361,7 @@ export default function TailorScreen() {
       setFileName(safeFileName(`${p.title ?? 'resume'}`) + '_tailored');
       toast('Job posting read', 'success');
     } catch (e) {
+      if (slot.current !== target) return;
       setPostingError((e as Error).message);
     } finally {
       setBusyPosting(false);
