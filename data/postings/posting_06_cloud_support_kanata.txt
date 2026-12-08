@@ -1,0 +1,19 @@
+Job Title: Cloud Support Associate
+Company: Spruce Cloud Systems
+Location: Kanata, ON
+We also have offices in Toronto and Vancouver.
+
+Help our customers run their applications on AWS. This is an entry-level role with training.
+
+Responsibilities
+- Answer customer tickets about AWS, Linux servers and Docker containers
+- Write Bash and Python scripts to automate common fixes
+- Improve our CI/CD pipelines with GitHub Actions
+- Monitor alerts with CloudWatch
+
+Requirements
+- Diploma or degree in Computer Engineering, Networking or similar
+- Linux and Bash
+- Basic AWS knowledge (AWS Certified Cloud Practitioner is a plus)
+- Docker
+- Problem solving and teamwork

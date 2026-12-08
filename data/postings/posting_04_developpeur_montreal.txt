@@ -1,0 +1,17 @@
+Titre du poste : Développeur(se) Web junior
+Entreprise : Fleur-de-Lys Logiciels
+Lieu : Montréal, QC (hybride)
+
+Fleur-de-Lys Logiciels crée des applications web pour des organismes à but non lucratif au Québec.
+
+Vos tâches
+- Développer des interfaces avec React et TypeScript
+- Créer des API REST avec Node.js
+- Écrire des tests unitaires
+- Travailler en équipe Agile avec Git
+
+Votre profil
+- DEC ou diplôme en informatique
+- JavaScript, HTML et CSS
+- Bonne communication en français; l'anglais est un atout
+- Expérience avec PostgreSQL, un atout

@@ -1,0 +1,23 @@
+Priya Sharma
+priya.sharma@example.com | 343-555-0188 | Ottawa, ON | linkedin.com/in/priyasharma-example
+
+Summary
+Business Intelligence student who turns messy spreadsheets into clear dashboards. Looking for a junior data analyst role.
+
+Skills
+SQL, Python, Pandas, Excel, Power BI, Tableau, Data Visualization, Statistics, PostgreSQL, Git, Communication, Teamwork
+
+Experience
+Cashier and Inventory Lead - Grocery Co-op (2021 - Present) Ottawa, ON
+- Built an Excel report of weekly waste by department that the manager now uses every Monday
+- Trained 4 new cashiers
+
+Data Entry Assistant (volunteer) - Food Bank (2023)
+- Cleaned 2,000 donor records and removed duplicates
+
+Projects
+Ottawa Transit Delays: Python and Pandas analysis of public bus data with a Power BI dashboard
+Course Grades Database: PostgreSQL schema and SQL queries for a class project
+
+Education
+Business Intelligence Diploma - Algonquin College (2024 - 2026)

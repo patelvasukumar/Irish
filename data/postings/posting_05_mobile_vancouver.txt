@@ -1,0 +1,15 @@
+Junior Mobile Developer at Pacific Pine Games, Vancouver, BC
+
+Pacific Pine Games makes casual mobile games played by 2 million people. We are hiring a Junior Mobile Developer to work on our companion app.
+
+You will
+- Build screens in React Native with TypeScript
+- Connect the app to our REST API and Firebase
+- Write Jest tests and fix bugs reported by players
+- Work with designers in Figma
+
+You have
+- A diploma in Mobile Application Development or Computer Science, or a portfolio of apps
+- React Native or React experience
+- Git and Agile experience
+- Bonus points: Expo, Swift or Kotlin

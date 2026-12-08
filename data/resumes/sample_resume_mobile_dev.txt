@@ -1,0 +1,23 @@
+Jordan Chen
+jordan.chen@example.com | 416-555-0164 | Toronto, ON | github.com/jordanchen-example
+
+Summary
+Mobile developer who has shipped two React Native apps used by classmates. Looking for a junior mobile or front-end role.
+
+Skills
+React Native, Expo, React, TypeScript, JavaScript, Firebase, REST API, Git, Figma, Jest, Agile
+
+Experience
+Freelance App Developer (2024 - Present) Toronto, ON
+- Built a React Native booking app for a local barber shop with Firebase sign-in
+- Wrote Jest tests for the booking rules
+
+Line Cook - Restaurant (2021 - 2024) Toronto, ON
+- Worked fast in a team during busy dinner service
+
+Projects
+Study Buddy: Expo app with a shared timetable and push notifications
+Recipe Finder: React web app that calls a public REST API
+
+Education
+Mobile Application Development Diploma - Algonquin College (2024 - 2026)

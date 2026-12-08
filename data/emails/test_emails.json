@@ -1,0 +1,14 @@
+[
+  {"subject": "Thank you for applying to Junior Data Analyst", "sender": "Birch Lane Health Careers <careers@birchlanehealth.example>", "snippet": "We have received your application for the Junior Data Analyst position.", "expect": {"is_job": true, "status": "Applied"}},
+  {"subject": "Interview invitation - Junior Data Analyst", "sender": "Birch Lane Health Careers <careers@birchlanehealth.example>", "snippet": "We would like to schedule a 30 minute interview with you next week.", "expect": {"is_job": true, "status": "Interview in progress"}},
+  {"subject": "Your application to QA Analyst", "sender": "Prairie Grid Energy <prairiegrid@myworkday.com>", "snippet": "Unfortunately, we have decided to move forward with other candidates.", "expect": {"is_job": true, "status": "Rejected"}},
+  {"subject": "Offer of employment - Cloud Support Associate", "sender": "Spruce Cloud Systems HR <hr@sprucecloud.example>", "snippet": "We are pleased to offer you the position of Cloud Support Associate.", "expect": {"is_job": true, "status": "Successful"}},
+  {"subject": "Merci d'avoir postulé", "sender": "Fleur-de-Lys Logiciels <emplois@fleurdelys.example>", "snippet": "Nous avons bien reçu votre candidature pour le poste de développeur web junior.", "expect": {"is_job": true, "status": "Applied"}},
+  {"subject": "Invitation à une entrevue", "sender": "Fleur-de-Lys Logiciels <emplois@fleurdelys.example>", "snippet": "Nous aimerions vous rencontrer en entrevue la semaine prochaine.", "expect": {"is_job": true, "status": "Interview in progress"}},
+  {"subject": "Mise à jour de votre candidature", "sender": "Rideau Valley Credit Union <rh@rideauvalley.example>", "snippet": "Nous avons le regret de vous informer que votre candidature n'a pas été retenue.", "expect": {"is_job": true, "status": "Rejected"}},
+  {"subject": "Your application was sent to Larch Data Labs", "sender": "LinkedIn <jobs-noreply@linkedin.com>", "snippet": "Junior Backend Developer - Larch Data Labs - Remote", "expect": {"is_job": true, "status": "Applied"}},
+  {"subject": "Software Developer jobs in Ottawa: 25 new jobs", "sender": "LinkedIn Job Alerts <jobalerts-noreply@linkedin.com>", "snippet": "Apply now to Junior Developer at Maple Software and more.", "expect": {"is_job": false}},
+  {"subject": "Nouveaux emplois pour vous", "sender": "Jobboom <alertes@jobboom.example>", "snippet": "Voici les offres d'emploi du jour.", "expect": {"is_job": false}},
+  {"subject": "Your weekly newsletter", "sender": "Tech News <news@technews.example>", "snippet": "Top stories this week.", "expect": {"is_job": false}},
+  {"subject": "Your order has shipped", "sender": "Online Store <orders@store.example>", "snippet": "Unfortunately your package is delayed by one day.", "expect": {"is_job": false}}
+]

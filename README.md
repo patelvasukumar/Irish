@@ -380,6 +380,7 @@ python -m scripts.export_neo4j_seed                      # writes database/neo4j
 python -m scripts.setup_postgres --migrate               # PostgreSQL database + tables + copy JSON data
 python -m scripts.setup_tesseract                        # Tesseract OCR into tools/tesseract (C3)
 python -m scripts.demo_check                             # check every component before the demo
+python -m scripts.load_sample_data --emails              # load + check all sample resumes, postings, test emails (B3)
 python -m scripts.setup_gmail                            # sign in to Gmail once, read-only (C7)
 python -m scripts.make_demo_screenshot                   # redraw data/postings/sample_posting_screenshot.png
 ```
@@ -425,7 +426,8 @@ Irish/
   history/           saved resumes (local only, git-ignored)
   database/          postgres_schema.sql (C5) and neo4j_seed.cypher (C4)
   scripts/           utilities (setup_tesseract, demo_check, setup_neo4j, setup_postgres ...)
-  data/              sample resumes, job postings and the posting screenshot
+  data/              sample data (B3): 5 resumes, 10 job postings + a posting screenshot,
+                     12 test emails (emails/test_emails.json, English and French)
   tools/             portable Tesseract OCR (git-ignored, python -m scripts.setup_tesseract)
 ```
 

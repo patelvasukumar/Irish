@@ -1,0 +1,20 @@
+Fatima Haddad
+fatima.haddad@example.com | 613-555-0177 | Kanata, ON
+
+Summary
+New graduate interested in cloud and DevOps. Built and deployed small projects on AWS during school.
+
+Skills
+AWS, Linux, Bash, Python, Docker, Git, CI/CD, GitHub Actions, Networking, Problem Solving, Teamwork
+
+Experience
+Warehouse Associate - Distribution Centre (2022 - Present) Ottawa, ON
+- Lifted and moved stock safely, often on night shifts
+- Suggested a new shelf labelling system that the team adopted
+
+Projects
+Portfolio on AWS: static website on S3 and CloudFront, deployed by GitHub Actions
+Dockerized Flask API: Python API in Docker with automated tests in a CI/CD pipeline
+
+Education
+Computer Engineering Technology Diploma - Algonquin College (2023 - 2026)

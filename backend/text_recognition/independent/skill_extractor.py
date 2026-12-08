@@ -358,11 +358,12 @@ def guess_title_and_company(text: str) -> dict[str, str | None]:
         lines = lines[1:]  # skip the job board's menu bar
     title = company = None
     for line in lines[:15]:
-        m = re.match(r"(?i)^(job\s*title|position|role)\s*[:\-]\s*(.+)$", line)
-        if m:
+        # English and French labels ("Titre du poste :", "Entreprise :") - postings from Quebec
+        m = re.match(r"(?i)^(job\s*title|position|role|titre du poste|titre|poste)\s*[:\-]\s*(.+)$", line)
+        if m and not title:
             title = m.group(2).strip()
-        m = re.match(r"(?i)^(company|employer|organization)\s*[:\-]\s*(.+)$", line)
-        if m:
+        m = re.match(r"(?i)^(company|employer|organi[sz]ation|entreprise|employeur|soci[ée]t[ée])\s*[:\-]\s*(.+)$", line)
+        if m and not company:
             company = m.group(2).strip()
     if not title and lines:
         title = clip_text(lines[0], 120)

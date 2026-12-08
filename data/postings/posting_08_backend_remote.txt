@@ -1,0 +1,21 @@
+Job Title: Junior Backend Developer (Remote, Canada)
+Company: Larch Data Labs
+Location: Remote - Canada (team based in Toronto, ON)
+
+Larch Data Labs builds data pipelines for Canadian retailers.
+
+Responsibilities
+- Build REST APIs in Python with FastAPI
+- Write SQL for PostgreSQL and tune slow queries
+- Package services with Docker
+- Write unit tests with pytest
+
+Requirements
+- 1+ years of Python (school projects count)
+- SQL and PostgreSQL
+- Git
+- Unit Testing
+
+Nice to have
+- Kafka or Airflow
+- AWS

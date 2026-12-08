@@ -1,0 +1,17 @@
+Job Title: Network Technician
+Company: Cedar Ridge Bank
+Location: Ottawa, Ontario
+
+Cedar Ridge Bank is looking for a Network Technician to keep our branch networks running.
+
+Responsibilities
+- Install and configure Cisco switches and routers in branches
+- Troubleshoot network problems (TCP/IP, DNS, DHCP, VLANs)
+- Support firewalls and VPN connections
+- Keep network diagrams and documentation up to date
+
+Requirements
+- Diploma in Computer Systems Technician - Networking or similar
+- CCNA or working towards it
+- Networking, Linux and Windows
+- A valid driver's licence and the ability to travel to branches in Eastern Ontario

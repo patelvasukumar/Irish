@@ -1,0 +1,23 @@
+Job Title: Junior Data Analyst
+Company: Birch Lane Health
+Location: Ottawa, Ontario (hybrid, 3 days in the office)
+
+Birch Lane Health runs 12 community clinics in the Ottawa area. Our data team helps clinic managers plan staff and supplies.
+
+Responsibilities
+- Write SQL queries to pull clinic visit data from our PostgreSQL warehouse
+- Build and maintain Power BI dashboards for clinic managers
+- Clean and check data quality with Python (Pandas) and Excel
+- Explain results to non-technical people
+
+Requirements
+- Diploma or degree in Business Intelligence, Statistics, Computer Science or a related field
+- SQL and Excel
+- Power BI or Tableau
+- Good communication and teamwork
+
+Nice to have
+- Experience with Azure
+- R
+
+Salary: $55,000 - $62,000 per year

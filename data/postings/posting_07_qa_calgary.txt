@@ -1,0 +1,18 @@
+Job Title: QA Analyst
+Company: Prairie Grid Energy
+Location: Calgary, Alberta
+
+Prairie Grid Energy builds software that helps utilities balance the power grid. Join our QA team.
+
+What you will do
+- Write and run manual and automated test cases
+- Automate web tests with Selenium and Python
+- Test REST APIs with Postman
+- Report bugs in Jira and work with developers in an Agile team
+
+What we need
+- Diploma or degree in a computing program
+- Experience with test cases and bug reports
+- Python or Java
+- SQL
+- Attention to detail and good communication

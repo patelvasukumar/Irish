@@ -1,0 +1,18 @@
+Job Title: Software Developer, New Graduate
+Company: Harbourline Shipping
+Location: Halifax, Nova Scotia
+
+Harbourline Shipping tracks containers for ports on the East Coast. We are hiring new graduates for our development team.
+
+What you will do
+- Add features to our Java and Spring Boot services
+- Build web pages with Angular and TypeScript
+- Work with Oracle and SQL databases
+- Take part in code reviews and Agile ceremonies
+
+What we look for
+- Diploma or degree in Computer Science, Computer Programming or similar
+- Java and Object-Oriented Programming
+- SQL
+- Git
+- Willingness to learn and good teamwork
