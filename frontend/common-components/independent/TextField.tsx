@@ -104,7 +104,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md,
     fontSize: font.body,
     color: colors.text,
-    minHeight: 50,
+    minHeight: 52,
     lineHeight: 22,
   },
 
