@@ -68,7 +68,10 @@ def raw_messages(days: int = 14, limit: int = 100) -> list[tuple[str, bytes]]:
     page_token = None
     while len(ids) < limit:
         resp = service.users().messages().list(
-            userId="me", q=f"newer_than:{int(days)}d", maxResults=min(100, limit - len(ids)), pageToken=page_token,
+            # Received mail only, like the IMAP inbox: the user's own sent emails (for example the
+            # follow-up Irish drafted) and drafts must not change a job's status.
+            userId="me", q=f"newer_than:{int(days)}d -in:sent -in:drafts -in:chats",
+            maxResults=min(100, limit - len(ids)), pageToken=page_token,
         ).execute()
         ids += [m["id"] for m in resp.get("messages", [])]
         page_token = resp.get("nextPageToken")

@@ -156,6 +156,7 @@ class FakeGmailMessages:
     def list(self, **kw):
         self.calls.append(("list", kw))
         assert kw["userId"] == "me" and kw["q"].startswith("newer_than:")
+        assert "-in:sent" in kw["q"] and "-in:drafts" in kw["q"]  # the user's own emails are not read
         return types.SimpleNamespace(execute=lambda: {"messages": [{"id": i} for i, _ in self.emails]})
 
     def get(self, **kw):
