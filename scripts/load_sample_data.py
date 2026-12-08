@@ -85,8 +85,11 @@ def send_emails(api: httpx.Client) -> None:
             continue
         got = r.json()
         ok = got.get("is_job") == expect.get("is_job") and (not expect.get("is_job") or got.get("status") == expect.get("status"))
-        detail = f"is_job={got.get('is_job')} status={got.get('status')} (expected {expect.get('status') or 'not a job'})"
-        report("OK" if ok else "FAIL", f"email '{e['subject'][:40]}'", detail)
+        by = got.get("classified_by") or "rules"
+        detail = (f"is_job={got.get('is_job')} status={got.get('status')} "
+                  f"(expected {expect.get('status') or 'not a job'}, sorted by {by})")
+        # The expected answers are the rules' answers; an AI model may decide differently.
+        report("OK" if ok else ("FAIL" if by == "rules" else "WARN"), f"email '{e['subject'][:40]}'", detail)
 
 
 def match_table(api: httpx.Client, resumes: list[dict], postings: list[dict]) -> None:
