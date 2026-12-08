@@ -94,3 +94,27 @@ def test_profile_used_when_no_resume():
 def test_posting_link_blocks_local_addresses():
     r = client.post("/api/postings/link", json={"url": "http://127.0.0.1:8000/docs"})
     assert r.status_code == 422
+
+
+# ---- 8 Dec 2026: empty fields never wipe a saved login; empty profile lines ---------------
+def test_empty_fields_do_not_wipe_a_saved_login():
+    from backend.credential_manager.dependent.credential_service import get_login_for_automation
+
+    cred = client.post("/api/credentials", json={"company": "Wipe Co", "site_url": "https://jobs.wipe.example/",
+                                                 "username": "me@x.ca", "password": "Secret-1",
+                                                 "permission_to_apply": True}).json()
+    r = client.patch(f"/api/credentials/{cred['id']}", json={"password": "", "username": "  ", "company": ""})
+    assert r.status_code == 200 and r.json()["username"] == "me@x.ca" and r.json()["company"] == "Wipe Co"
+    login = get_login_for_automation(cred["id"])
+    assert login["password"] == "Secret-1" and login["username"] == "me@x.ca"
+
+
+def test_profile_resume_has_no_empty_bullets():
+    client.put("/api/profile", json={
+        "full_name": "Pat Lee", "skills": ["Python", " ", ""], "certifications": [""],
+        "experience": [{"title": "Intern", "company": "Acme", "start": "2025", "bullets": ["Built APIs", "", "  "]}],
+        "projects": [{"name": "Irish", "description": "App", "technologies": ["", "Expo"]}]})
+    text = client.get("/api/profile/resume-preview").json()["text"]
+    assert "- \n" not in text + "\n" and "Python, ," not in text and "## Certifications" not in text
+    assert "- Built APIs" in text and "Technologies: Expo" in text
+    client.put("/api/profile", json={"full_name": ""})

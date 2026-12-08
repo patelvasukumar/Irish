@@ -69,7 +69,7 @@ def clean_letter(text: str) -> str:
     """Strip code fences, Markdown markup and chatter some models add."""
     text = (text or "").strip()
     # Drop a leading "Here is your cover letter:" style line, then code fences.
-    text = re.sub(r"^(?:sure[,!.]?\s*)?here(?:'s| is) (?:your|the|a) [^\n]*?:\s*\n", "", text, flags=re.I)
+    text = re.sub(r"^(?:sure[,!.]?\s*)?here(?:'s|’s| is) (?:your|the|a) [^\n]*?:\s*\n", "", text, flags=re.I)
     text = re.sub(r"^```[a-z]*\s*|\s*```$", "", text.strip())
     text = re.sub(r"^#+\s*", "", text, flags=re.M)        # headings -> plain lines
     text = re.sub(r"\*\*(.+?)\*\*", r"\1", text)           # **bold** -> bold

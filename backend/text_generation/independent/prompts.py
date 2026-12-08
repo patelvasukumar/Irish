@@ -55,8 +55,9 @@ def profile_to_resume_text(profile: dict) -> str:
         lines.append(contact)
     if profile.get("summary"):
         lines += ["", "## Summary", profile["summary"]]
-    if profile.get("skills"):
-        lines += ["", "## Skills", ", ".join(profile["skills"])]
+    skills = [s.strip() for s in profile.get("skills") or [] if (s or "").strip()]
+    if skills:
+        lines += ["", "## Skills", ", ".join(skills)]
     if profile.get("experience"):
         lines += ["", "## Experience"]
         for job in profile["experience"]:
@@ -65,13 +66,15 @@ def profile_to_resume_text(profile: dict) -> str:
                 f"({job.get('start', '')} - {job.get('end') or 'Present'}) {job.get('location') or ''}".strip()
             )
             for b in job.get("bullets", []):
-                lines.append(f"- {b}")
+                if (b or "").strip():  # an empty line in the form is not a bullet
+                    lines.append(f"- {b.strip()}")
     if profile.get("projects"):
         lines += ["", "## Projects"]
         for p in profile["projects"]:
             lines.append(f"{p.get('name', '')}: {p.get('description', '')}")
-            if p.get("technologies"):
-                lines.append(f"- Technologies: {', '.join(p['technologies'])}")
+            tech = [t.strip() for t in p.get("technologies") or [] if (t or "").strip()]
+            if tech:
+                lines.append(f"- Technologies: {', '.join(tech)}")
     if profile.get("education"):
         lines += ["", "## Education"]
         for e in profile["education"]:
@@ -79,8 +82,9 @@ def profile_to_resume_text(profile: dict) -> str:
                 f"{e.get('credential', '')} - {e.get('institution', '')} "
                 f"({e.get('start', '')} - {e.get('end') or 'Present'})".strip()
             )
-    if profile.get("certifications"):
-        lines += ["", "## Certifications"] + [f"- {c}" for c in profile["certifications"]]
+    certs = [c.strip() for c in profile.get("certifications") or [] if (c or "").strip()]
+    if certs:
+        lines += ["", "## Certifications"] + [f"- {c}" for c in certs]
     return "\n".join(lines)
 
 

@@ -24,13 +24,38 @@ from backend.text_recognition.independent.skill_extractor import (
 from configuration.settings import settings
 
 
+_CHATTER_START = re.compile(
+    r"(?i)^\s*(?:(?:sure|certainly|of course|okay|ok|absolutely)[,!.]*\s*)?"
+    r"(?:here(?:'s|’s| is)|below is|i(?:'ve|’ve| have) (?:tailored|rewritten|updated|revised))\b[^\n]*\n"
+)
+_CHATTER_END = re.compile(
+    r"(?i)^(?:let me know|i hope|hope this|feel free|note:|notes:|key changes|changes made|"
+    r"i(?:'ve|’ve| have) (?:highlighted|emphasized|focused|reordered|tailored)|this (?:tailored )?resume (?:highlights|emphasizes|focuses))"
+)
+
+
 def _clean_markdown(text: str) -> str:
-    """Strip code fences / chatter some models add around the resume."""
-    text = re.sub(r"^```(?:markdown|md)?\s*|\s*```$", "", text.strip())
-    first_heading = text.find("# ")
-    if 0 < first_heading < 300:
-        text = text[first_heading:]
-    return text.strip()
+    """Strip code fences and the chatter some models add before or after the resume."""
+    text = (text or "").strip()
+    fenced = re.search(r"```[a-zA-Z]*[ \t]*\n(.*?)(?:\n```|$)", text, re.S)
+    if fenced and fenced.group(1).strip():
+        text = fenced.group(1)  # the resume is the block inside the fence
+    text = _CHATTER_START.sub("", text.strip(), count=1)
+    # Start at the name heading when a short note comes before it. Only a real
+    # "# " heading counts: "## Summary" must not cut off the name and contact line.
+    first_heading = re.search(r"(?m)^# ", text)
+    if first_heading and 0 < first_heading.start() < 300:
+        text = text[first_heading.start():]
+    # Drop closing remarks ("Let me know if ...") after the resume.
+    parts = re.split(r"\n\s*\n", text.strip())
+    while len(parts) > 1 and (_CHATTER_END.match(parts[-1].strip()) or parts[-1].strip() in ("---", "***")):
+        parts.pop()
+    text = "\n\n".join(parts).strip()
+    first = text.split("\n", 1)[0].strip()
+    if not re.search(r"(?m)^# ", text) and first and not first.startswith("#") and len(first) <= 60 \
+            and not re.search(r"[:@|]", first):
+        text = "# " + text  # the name line is the title of the saved DOCX / PDF
+    return text
 
 
 def analyse_match(resume_text: str, posting_text: str) -> dict:

@@ -54,6 +54,13 @@ def add_credential(company: str, site_url: str, username: str, password: str,
 
 def update_credential(cred_id: str, changes: dict) -> dict | None:
     changes = {k: v for k, v in changes.items() if v is not None}
+    for key in ("company", "username", "site_url"):
+        if key in changes:
+            changes[key] = changes[key].strip()
+            if not changes[key]:
+                del changes[key]  # an empty field never wipes the saved login
+    if "password" in changes and not changes["password"]:
+        del changes["password"]  # empty = keep the current password (as the Logins screen says)
     if "password" in changes:
         changes["password_encrypted"] = _vault().encrypt(changes.pop("password"))
     if "site_url" in changes:

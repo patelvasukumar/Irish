@@ -50,3 +50,16 @@ def test_tailor_and_edit_endpoints_return_the_check():
     get_store().update(TAILORED, t["id"], {"check_skills": ["Kubernetes"], "check_numbers": ["35%"]})
     edited = client.put(f"/api/tailored/{t['id']}", json={"text": t["tailored_resume"]}).json()
     assert edited["check_skills"] == [] and edited["check_numbers"] == []
+
+
+# ---- 8 Dec 2026: what a model writes around the resume ---------------------------------------
+def test_model_chatter_and_fences_are_removed_but_the_name_is_kept():
+    from backend.text_generation.dependent.resume_writer import _clean_markdown
+
+    resume = "# Alex Martin\nalex@x.com | Ottawa\n\n## Summary\nDeveloper.\n\n## Skills\nPython"
+    wrapped = "Here’s your tailored resume:\n\n```markdown\n" + resume + "\n```\n\nI've emphasized Python. Let me know!"
+    assert _clean_markdown(wrapped) == resume
+    assert _clean_markdown(resume + "\n\n---\n\nNote: I removed the photo.") == resume
+    # No "# " title: "## Summary" must not cut off the name and contact line
+    no_title = "Alex Martin\nalex@x.com | Ottawa\n\n## Summary\nDeveloper."
+    assert _clean_markdown(no_title) == "# " + no_title
