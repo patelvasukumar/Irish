@@ -52,10 +52,19 @@ def _clean_markdown(text: str) -> str:
         parts.pop()
     text = "\n\n".join(parts).strip()
     first = text.split("\n", 1)[0].strip()
-    if not re.search(r"(?m)^# ", text) and first and not first.startswith("#") and len(first) <= 60 \
-            and not re.search(r"[:@|]", first):
+    if not re.search(r"(?m)^# ", text) and first and not first.startswith("#") and len(first.split()) <= 6 \
+            and not re.search(r"[:@|.!?]$|[:@|]", first):
         text = "# " + text  # the name line is the title of the saved DOCX / PDF
     return text
+
+
+MIN_RESUME_WORDS = 40
+
+
+def _looks_like_a_resume(text: str) -> bool:
+    """A refusal or a one-line answer is not a resume: the offline template is used instead."""
+    lines = [l for l in text.splitlines() if l.strip()]
+    return len(text.split()) >= MIN_RESUME_WORDS and (bool(re.search(r"(?m)^#{1,3} ", text)) or len(lines) >= 5)
 
 
 def analyse_match(resume_text: str, posting_text: str) -> dict:
@@ -101,6 +110,8 @@ def tailor_resume(
                 ),
             )
             text = _clean_markdown(raw)
+            if not _looks_like_a_resume(text):
+                raise LLMError("The AI model's answer did not look like a resume")
         except LLMError as exc:
             if not settings.llm_fallback_to_stub:
                 raise

@@ -17,7 +17,7 @@ from backend.text_generation.independent.cover_letter_prompts import (
     unsupported_skills,
 )
 from backend.text_generation.independent.llm_providers import LLMError, StubProvider
-from backend.text_recognition.independent.skill_extractor import normalize_text, split_sections
+from backend.text_recognition.independent.skill_extractor import extract_skills, normalize_text, split_sections
 from configuration.settings import settings
 
 MIN_LETTER_WORDS = 60  # shorter answers from a model are treated as a failure
@@ -70,6 +70,10 @@ def write_cover_letter(
     # Small models sometimes ignore "never invent" - tell the user what to check.
     return {
         "cover_letter": text, "tone": tone, "analysis": analysis, "llm": used, "warning": warning,
-        "check_skills": unsupported_skills(text, analysis["missing"]),
+        # Skills the job wants that are not on the resume, and any other skill the letter
+        # claims that the resume does not list ("I know Kubernetes well").
+        "check_skills": unsupported_skills(
+            text, sorted(set(analysis["missing"]) | (set(extract_skills(text)) - set(extract_skills(resume_text))))
+        ),
         "check_numbers": unsupported_numbers(text, resume_text, posting_text),
     }

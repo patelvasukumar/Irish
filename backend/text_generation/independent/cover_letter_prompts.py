@@ -73,7 +73,18 @@ def clean_letter(text: str) -> str:
     text = re.sub(r"^```[a-z]*\s*|\s*```$", "", text.strip())
     text = re.sub(r"^#+\s*", "", text, flags=re.M)        # headings -> plain lines
     text = re.sub(r"\*\*(.+?)\*\*", r"\1", text)           # **bold** -> bold
-    return re.sub(r"\n{3,}", "\n\n", text).strip()
+    text = re.sub(r"\n{3,}", "\n\n", text).strip()
+    # Closing remarks to the user after the letter ("Let me know if you'd like changes!")
+    parts = re.split(r"\n\s*\n", text)
+    while len(parts) > 1 and _REMARK.match(parts[-1].strip()):
+        parts.pop()
+    return "\n\n".join(parts).strip()
+
+
+_REMARK = re.compile(
+    r"(?i)^(?:---+\s*)?(?:let me know|i hope (?:this|that)|hope this|feel free|note:|notes:|"
+    r"this (?:cover )?letter (?:highlights|emphasizes|focuses)|i(?:'ve|’ve| have) (?:kept|written|highlighted|tailored))"
+)
 
 
 _LEARNING = re.compile(

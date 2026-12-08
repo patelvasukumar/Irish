@@ -63,3 +63,19 @@ def test_model_chatter_and_fences_are_removed_but_the_name_is_kept():
     # No "# " title: "## Summary" must not cut off the name and contact line
     no_title = "Alex Martin\nalex@x.com | Ottawa\n\n## Summary\nDeveloper."
     assert _clean_markdown(no_title) == "# " + no_title
+
+
+def test_an_answer_that_is_not_a_resume_falls_back_to_the_template(monkeypatch):
+    from backend.text_generation.dependent import resume_writer
+
+    class Refuses:
+        def describe(self):
+            return {"provider": "fake", "model": "m"}
+
+        def generate(self, system, prompt):
+            return "I cannot help with that."
+
+    monkeypatch.setattr(resume_writer, "get_llm", lambda provider=None: Refuses())
+    out = resume_writer.tailor_resume("# Alex\nalex@x.ca\n## Skills\nPython, SQL", "Job Title: Developer\nPython")
+    assert out["llm"]["provider"] == "stub" and "did not look like a resume" in out["warning"]
+    assert out["tailored_resume"].startswith("# Alex")

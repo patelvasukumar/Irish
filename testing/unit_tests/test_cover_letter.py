@@ -131,3 +131,31 @@ def test_interest_in_the_job_is_not_a_claim():
     text = "I was drawn to this role because of the opportunity to work with React and TypeScript."
     assert unsupported_skills(text, missing) == []
     assert unsupported_skills("I build REST APIs with Node.js every day.", missing) == ["Node.js"]
+
+
+# ---- 8 Dec 2026: what a model writes after the letter; skills the resume does not list ---------
+def test_closing_remarks_after_the_letter_are_removed():
+    from backend.text_generation.independent.cover_letter_prompts import clean_letter
+
+    raw = "Here’s your cover letter:\n\nDear Hiring Manager,\n\nBody.\n\nSincerely,\nAlex\n\nLet me know if you want changes!"
+    assert clean_letter(raw) == "Dear Hiring Manager,\n\nBody.\n\nSincerely,\nAlex"
+    kept = "Dear Hiring Manager,\n\nI hope this letter finds you well.\n\nSincerely,\nAlex"
+    assert clean_letter(kept) == kept
+
+
+def test_a_skill_the_resume_does_not_list_is_flagged_even_if_the_job_does_not_ask_for_it(monkeypatch):
+    from backend.text_generation.dependent import cover_letter_writer as writer
+
+    class FakeLLM:
+        name, model = "fake", "m"
+
+        def describe(self):
+            return {"provider": "fake", "model": "m"}
+
+        def generate(self, system, prompt):
+            return ("Dear Hiring Manager,\n\n" + "I build web apps with Python and SQL for my college projects. " * 6
+                    + "I also know Kubernetes well.\n\nSincerely,\nAlex")
+
+    monkeypatch.setattr(writer, "get_llm", lambda provider=None: FakeLLM())
+    out = writer.write_cover_letter("Alex\nSkills: Python, SQL", "Job Title: Developer\nCompany: Acme\nPython and SQL")
+    assert out["llm"]["provider"] == "fake" and "Kubernetes" in out["check_skills"]
