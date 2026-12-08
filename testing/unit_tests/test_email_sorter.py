@@ -134,3 +134,12 @@ def test_tracker_uses_the_model_for_an_unsure_email(fake_llm):
     detail = client.get(f"/api/tracker/jobs/{job['id']}").json()
     assert detail["status"] == "Interview in progress"
     assert detail["emails"][-1]["classified_by"] == "fake:fake-model"
+
+
+def test_job_board_alert_is_never_sent_to_the_model(fake_llm):
+    """A model that wrongly says 'interview' must not move a job because of a LinkedIn job alert."""
+    llm = fake_llm('{"is_job": true, "status": "Interview in progress", "reason": "mentions a job"}', mode="hybrid")
+    r = email_sorter.sort_email("Software Developer jobs in Ottawa: 25 new jobs",
+                                "LinkedIn Job Alerts <jobalerts-noreply@linkedin.com>",
+                                "Apply now to Junior Developer at Maple Software and more.")
+    assert r["is_job"] is False and llm.calls == []

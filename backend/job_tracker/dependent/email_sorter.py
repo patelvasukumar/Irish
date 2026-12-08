@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import logging
 
-from backend.job_tracker.independent.email_classifier import classify_email
+from backend.job_tracker.independent.email_classifier import classify_email, is_job_board
 from backend.job_tracker.independent.email_prompts import (
     EMAIL_SYSTEM,
     build_email_prompt,
@@ -36,6 +36,11 @@ def sort_email(subject: str, sender: str, snippet: str = "", use_llm: bool = Tru
     """
     rules = classify_email(subject, sender, snippet)
     mode = settings.email_classifier
+    if is_job_board(sender) and not rules["is_job"]:
+        # LinkedIn / Indeed job alerts list OTHER jobs; a model may mistake one for an
+        # interview at a company the user applied to. Applications on a job board are
+        # found by the rules ("Your application was sent to ...").
+        return {**rules, "classified_by": "rules", "llm_tried": False}
     if not use_llm or not needs_llm(rules, mode):
         return {**rules, "classified_by": "rules", "llm_tried": False}
     llm = get_llm()
