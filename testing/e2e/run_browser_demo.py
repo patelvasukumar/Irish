@@ -99,7 +99,7 @@ class Run:
         await self.field("Username or email *", DEMO_LOGIN[0])
         await self.field("Password *", DEMO_LOGIN[1])
         await self.page.get_by_role("switch").last.click()  # permission to open the site and apply
-        await self.button("Save", exact=True, last=True)
+        await self.button("Save credential", exact=True, last=True)
         await self.page.wait_for_timeout(800)
         creds = await self.get("/credentials")
         self.check(len(creds) == 1 and creds[0]["permission_to_apply"], "C8 Logins: login saved with permission")
@@ -107,8 +107,8 @@ class Run:
 
     async def profile(self) -> None:
         await self.go("/profile")
-        for label, value in [("Full name *", "Alex Martin"), ("Email", "alex.martin@example.com"),
-                             ("Phone", "613-555-0142"), ("City", "Ottawa"), ("Province", "ON"),
+        for label, value in [("Full name *", "Alex Martin"), ("Email address", "alex.martin@example.com"),
+                             ("Phone number", "613-555-0142"), ("City", "Ottawa"), ("Province", "ON"),
                              ("Postal code", "K2G 1V8"), ("Skills", "Python, React, SQL, Git")]:
             await self.field(label, value)
         await self.button("Save profile")
@@ -240,7 +240,7 @@ class Run:
 
     async def settings_and_phone(self) -> None:
         await self.go("/settings")
-        self.check(await self.wait_for("Irish backend is running"), "Settings: backend connected")
+        self.check(await self.wait_for("Connection successful"), "Settings: backend connected")
         await self.page.set_viewport_size({"width": 390, "height": 844})
         for path in ("/", "/tracker", "/credentials", "/profile", "/history"):
             await self.go(path)
