@@ -5,7 +5,7 @@
 
 export const colors = {
   primary: '#087A50',
-  primaryDark: '#087A50',
+  primaryDark: '#065C3D',
   primarySoft: '#D1FAE5',
   primaryTint: '#ECFDF5',
 
