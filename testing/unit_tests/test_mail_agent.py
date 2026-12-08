@@ -190,3 +190,10 @@ def test_only_web_links_are_kept_for_an_email():
         "link": "javascript:alert(1)"}).json()
     email = client.get(f"/api/tracker/jobs/{r['job_id']}").json()["emails"][-1]
     assert email["link"] is None
+
+
+def test_a_short_company_name_does_not_catch_every_email():
+    one = client.post("/api/tracker/jobs", json={"title": "Analyst", "company": "B"}).json()
+    r = client.post("/api/tracker/emails", json={"subject": "Thank you for applying to Birchwood Developer",
+                                                 "sender": "Birchwood Careers <careers@birchwood.ca>"}).json()
+    assert r["job_id"] != one["id"] and r["job_created"]

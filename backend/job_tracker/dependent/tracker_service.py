@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import io
 import json
+import re
 import zipfile
 from datetime import datetime, timezone
 
@@ -139,11 +140,17 @@ def delete_job(job_id: str) -> bool:
 _CLOSED = {JobStatus.REJECTED.value, JobStatus.SUCCESSFUL.value}
 
 
+def _named_in(name: str | None, text: str) -> bool:
+    """The whole name appears in the text: a company "B" or a job "Dev" must not match "about" or "developer"."""
+    name = (name or "").strip().lower()
+    return len(name) >= 2 and re.search(r"(?<!\w)" + re.escape(name) + r"(?!\w)", text) is not None
+
+
 def _title_in(job: dict, text: str, title: str | None) -> bool:
     job_title = (job.get("title") or "").lower()
     if not job_title:
         return False
-    if job_title in text:
+    if _named_in(job_title, text):
         return True
     t = (title or "").lower()
     return bool(t) and (t in job_title or job_title in t)
@@ -165,7 +172,7 @@ def _match_job(company: str | None, subject: str, snippet: str = "", title: str 
             titled = [j for j in same if _title_in(j, text, title)]
             return _newest_open(titled or same)
     # No company from the sender: the company or the job title named in the email.
-    named = [j for j in jobs if j.get("company") and j["company"].lower() in text]
+    named = [j for j in jobs if _named_in(j.get("company"), text)]
     if named:
         titled = [j for j in named if _title_in(j, text, title)]
         return _newest_open(titled or named)
