@@ -28,6 +28,7 @@ from backend.applications.independent.application_rules import (
 )
 from backend.graph_rag.dependent import graph_service
 from backend.image_recognition.independent.ocr import (
+    MIN_USABLE_CONFIDENCE,
     SUPPORTED_IMAGES,
     OCRUnavailable,
     image_to_text,
@@ -70,6 +71,14 @@ async def _ocr(reader, data: bytes, *args) -> dict:
         raise HTTPException(422, str(exc)) from exc
 
 
+def _check_ocr_confidence(ocr: dict) -> None:
+    """C3: text read with very low confidence is mostly guesses - ask for a better picture."""
+    conf = ocr.get("confidence")
+    if conf is not None and conf < MIN_USABLE_CONFIDENCE:
+        raise HTTPException(422, f"The text in this image could not be read clearly (OCR confidence {conf:.0f}%). "
+                                 "Try a sharper, straight picture, or paste the text.")
+
+
 def _get_or_404(collection: str, row_id: str) -> dict:
     row = get_store().get(collection, row_id)
     if not row:
@@ -108,6 +117,7 @@ async def upload_resume(file: UploadFile = File(...)):
     if name.endswith(SUPPORTED_IMAGES):
         # C3: a photo or screenshot of a resume is read with OCR.
         ocr = await _ocr(image_to_text, data, settings.tesseract_cmd, settings.ocr_languages)
+        _check_ocr_confidence(ocr)
         text, extra = ocr["text"], {"ocr_confidence": ocr["confidence"]}
     else:
         try:
@@ -187,6 +197,7 @@ async def posting_from_image(file: UploadFile = File(...)):
     ocr = await _ocr(image_to_text, data, settings.tesseract_cmd, settings.ocr_languages)
     if len(ocr["text"].split()) < 10:
         raise HTTPException(422, "Could not read enough text from the image. Try a clearer screenshot.")
+    _check_ocr_confidence(ocr)
     return _save_posting(ocr["text"], "image", extra={
         "ocr_confidence": ocr["confidence"], "ocr_words": ocr["words"], "image_name": file.filename,
     })

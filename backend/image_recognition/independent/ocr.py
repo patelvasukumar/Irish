@@ -60,6 +60,12 @@ def tesseract_version(tesseract_cmd: str = "") -> str | None:
         return None
 
 
+# Below this mean word confidence a read is not clear; the other ways up are tried too.
+CLEAR_READ_CONFIDENCE = 75.0
+# Below this the text is mostly guesses (blurred photo, wrong way up): it is not used.
+MIN_USABLE_CONFIDENCE = 55.0
+
+
 def preprocess(image):
     """Grayscale + upscale small screenshots + light contrast for better OCR."""
     from PIL import ImageOps
@@ -139,14 +145,24 @@ def read_image(image, tesseract_cmd: str = "", languages: str = "eng") -> dict:
     pytesseract = configure(tesseract_cmd)
     processed = preprocess(image)
     best: dict | None = None
+
+    def score(r: dict) -> float:
+        # Confidence counts twice: a sideways photo gives MORE words, but they are nonsense.
+        return r["words"] * (r["confidence"] or 0) ** 2
+
     try:
         for psm in PSM_ORDER:
             result = _ocr_once(pytesseract, processed, psm, languages)
-            score = result["words"] * (result["confidence"] or 0)
-            if best is None or score > best["words"] * (best["confidence"] or 0):
+            if best is None or score(result) > score(best):
                 best = result
             if result["words"] >= MIN_WORDS_FOR_FIRST_TRY:
                 break
+        if best["words"] < MIN_WORDS_FOR_FIRST_TRY or (best["confidence"] or 0) < CLEAR_READ_CONFIDENCE:
+            # A phone photo taken sideways or upside down reads as nonsense: try the other ways up.
+            for angle in (90, 270, 180):
+                turned = _ocr_once(pytesseract, preprocess(image.rotate(angle, expand=True)), PSM_ORDER[0], languages)
+                if score(turned) > score(best) * 1.2:
+                    best = {**turned, "rotated": angle}
     except pytesseract.TesseractNotFoundError as exc:
         raise OCRUnavailable(
             "Tesseract OCR is not installed. Run: python -m scripts.setup_tesseract "

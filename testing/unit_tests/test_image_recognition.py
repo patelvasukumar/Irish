@@ -139,3 +139,24 @@ def test_scanned_pdf_resume_is_read_with_ocr():
     resume = r.json()
     assert resume["source"] == "image" and resume["ocr_pages"] == 1
     assert "Python" in resume["analysis"]["skills"]
+
+
+# ---- 8 Dec 2026: photos taken sideways or upside down; unreadable pictures --------------------
+@needs_tesseract
+@pytest.mark.parametrize("angle", [90, 180, 270])
+def test_screenshot_turned_sideways_or_upside_down_is_read(angle):
+    turned = Image.open(SCREENSHOT).rotate(angle, expand=True)
+    buf = io.BytesIO()
+    turned.save(buf, "PNG")
+    r = client.post("/api/postings/image", files={"file": ("turned.png", buf.getvalue(), "image/png")})
+    assert r.status_code == 200, r.text
+    assert r.json()["title"] == "Junior Data Analyst" and r.json()["ocr_confidence"] > 70
+
+
+def test_text_read_with_very_low_confidence_is_not_used(monkeypatch):
+    guess = {"text": " ".join(["xq", "lorem", "zz"] * 10), "confidence": 41.0, "words": 30, "psm": 6,
+             "width": 800, "height": 600}
+    monkeypatch.setattr(resume_routes, "image_to_text", lambda *a, **k: guess)
+    for path in ("/api/postings/image", "/api/resumes/upload"):
+        r = client.post(path, files={"file": ("blurry.png", SCREENSHOT.read_bytes(), "image/png")})
+        assert r.status_code == 422 and "could not be read clearly" in r.json()["detail"], (path, r.text)
