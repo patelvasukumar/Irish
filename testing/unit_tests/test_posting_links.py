@@ -150,3 +150,69 @@ def test_blocked_site_says_to_paste_the_text(no_dns):
     link = "https://careers.example.ca/job/429"
     with pytest.raises(posting_reader.PostingFetchError, match="blocked.*Paste the text"):
         posting_reader.fetch_posting(link, client=_blocking_client(False, {}))
+
+
+# ---- flow step 2: a page built with JavaScript is read in a real browser (Playwright) -----------
+_JS_PAGE = """<html><head><title>Careers</title></head><body><div id=app></div><script>
+document.getElementById('app').innerHTML = '<main><h1>Junior Data Analyst</h1><p>Company: Birch Lane Health</p>'
+ + '<p>Location: Ottawa, ON</p><p>We need SQL, Python, Excel and Power BI to build reports for our clinics. '
+ + 'You will work with the data team on dashboards and data quality.</p></main>';
+</script></body></html>"""
+_LOGIN_PAGE = "<html><body><form><p>Sign in to see this job</p><input type=password></form></body></html>"
+
+
+def _serve(pages: dict):
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            body = pages.get(self.path)
+            self.send_response(200 if body else 404)
+            self.send_header("content-type", "text/html")
+            self.end_headers()
+            self.wfile.write((body or "").encode())
+
+        def log_message(self, *a):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server
+
+
+def _browser_or_skip():
+    pytest.importorskip("playwright")
+    from backend.text_recognition.dependent.page_renderer import RenderUnavailable, render_page
+
+    try:
+        render_page("data:text/html,<p>hi</p>", lambda url: None, timeout=20)
+    except RenderUnavailable as exc:
+        if "No browser" in str(exc):
+            pytest.skip(f"no browser on this computer: {exc}")
+
+
+def test_javascript_page_is_read_in_a_real_browser(no_dns):
+    _browser_or_skip()
+    server = _serve({"/job/1": _JS_PAGE})
+    try:
+        link = f"http://127.0.0.1:{server.server_port}/job/1"
+        with pytest.raises(posting_reader.PostingFetchError):
+            posting_reader.fetch_posting(link, browser=False)  # the plain request sees an empty page
+        out = posting_reader.fetch_posting(link, browser=True)
+        assert out["source"] == "browser" and "Junior Data Analyst" in out["text"] and "Power BI" in out["text"]
+    finally:
+        server.shutdown()
+
+
+def test_browser_never_opens_a_private_address_and_skips_login_walls(monkeypatch):
+    _browser_or_skip()
+    server = _serve({"/job/2": _JS_PAGE, "/login": _LOGIN_PAGE})
+    try:
+        link = f"http://127.0.0.1:{server.server_port}/job/2"
+        # The real rule: 127.0.0.1 is refused, so the browser must not read it either
+        assert posting_reader._read_in_browser(link) is None
+        monkeypatch.setattr(posting_reader, "_check_public_url", lambda url: None)
+        assert posting_reader._read_in_browser(f"http://127.0.0.1:{server.server_port}/login") is None
+    finally:
+        server.shutdown()

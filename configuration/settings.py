@@ -157,6 +157,11 @@ class Settings:
     follow_up_after_days: int = _number("FOLLOW_UP_AFTER_DAYS", "7")
     follow_up_max: int = _number("FOLLOW_UP_MAX", "2")
 
+    # ---- C1 Job posting links ----------------------------------------------------
+    # A link whose page is built with JavaScript, or a site that blocks plain requests, is
+    # read again in an invisible browser with Playwright (flow step 2). false = never.
+    posting_browser: bool = _flag("POSTING_BROWSER", True)
+
     # ---- C9 Apply agent (browser automation) -----------------------------------
     # Browser for the apply agent: auto (Chrome, then Edge, then Playwright's Chromium) | chrome | msedge | chromium
     apply_browser_channel: str = _env("APPLY_BROWSER_CHANNEL", "auto").lower()

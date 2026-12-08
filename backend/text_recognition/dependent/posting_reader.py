@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import ipaddress
 import json
+import logging
+import re
 import socket
 from pathlib import Path
 from urllib.parse import urljoin, urlparse
@@ -21,6 +23,8 @@ from bs4 import BeautifulSoup
 
 from backend.text_recognition.independent.ats_links import api_request, posting_from_json
 from backend.text_recognition.independent.skill_extractor import normalize_text
+
+log = logging.getLogger("irish.posting_reader")
 
 _HEADERS = {
     "User-Agent": (
@@ -180,12 +184,55 @@ def _get_page(client: httpx.Client, url: str) -> httpx.Response:
     raise PostingFetchError("The link redirects too many times.")
 
 
-def fetch_posting(url: str, timeout: float = 20.0, client: httpx.Client | None = None) -> dict:
-    """Return {'url', 'text', 'source'} for a job posting link."""
+def _read_in_browser(url: str) -> dict | None:
+    """
+    Flow step 2: open the link in a real (invisible) browser with Playwright and read the
+    page after its scripts ran. None when no browser can be used or it reads nothing.
+    """
+    from backend.text_recognition.dependent.page_renderer import RenderUnavailable, render_page
+    from configuration.settings import settings
+
+    try:
+        final_url, html = render_page(url, _check_public_url, channel=settings.apply_browser_channel)
+        out = parse_posting_html(html, final_url)
+    except (RenderUnavailable, PostingFetchError) as exc:
+        log.info("Reading %s in the browser did not work: %s", url, exc)
+        return None
+    if re.search(r"<input[^>]+type=[\"']?password", html, re.I) and len(out["text"].split()) < 150:
+        log.info("Reading %s in the browser gave a sign-in page, not the posting.", url)
+        return None  # a login wall is not a job posting (risk R2: paste the text instead)
+    return {**out, "source": "browser"}
+
+
+def fetch_posting(url: str, timeout: float = 20.0, client: httpx.Client | None = None,
+                  browser: bool | None = None) -> dict:
+    """
+    Return {'url', 'text', 'source'} for a job posting link.
+
+    `browser`: when the page is built with JavaScript or the site blocks the plain request,
+    read it in a real browser (Playwright). Default: on when POSTING_BROWSER is true and the
+    reader makes its own HTTP client (tests that pass a fake client never start a browser).
+    """
     demo = demo_site_file(url)
     if demo is not None:
         return parse_posting_html(demo.read_text(encoding="utf-8"), url)
     _check_public_url(url)
+    if browser is None:
+        from configuration.settings import settings
+
+        browser = client is None and settings.posting_browser
+    try:
+        return _fetch_plain(url, timeout, client)
+    except PostingFetchError as exc:
+        if browser and getattr(exc, "browser_may_help", False):
+            read = _read_in_browser(url)
+            if read:
+                return read
+        raise
+
+
+def _fetch_plain(url: str, timeout: float, client: httpx.Client | None) -> dict:
+    """The fast way: the site's JSON feed, else the page's HTML from a plain HTTP request."""
     own_client = client is None
     client = client or httpx.Client(headers=_HEADERS, follow_redirects=True, timeout=timeout)
     try:
@@ -195,23 +242,32 @@ def fetch_posting(url: str, timeout: float = 20.0, client: httpx.Client | None =
         try:
             response = _get_page(client, url)
         except httpx.HTTPError as exc:
-            raise PostingFetchError(f"Could not open the link: {exc}") from exc
+            raise _maybe_browser(PostingFetchError(f"Could not open the link: {exc}")) from exc
     finally:
         if own_client:
             client.close()
     if response.status_code in (401, 403, 429, 503):
         # Risk R2: bot protection, too many requests or a login page.
-        raise PostingFetchError(
+        raise _maybe_browser(PostingFetchError(
             f"The job site blocked the request or needs a login (HTTP {response.status_code}). "
             "Paste the text or upload a screenshot."
-        )
+        ))
     if response.status_code == 404:
         raise PostingFetchError("The job site says this posting does not exist (HTTP 404). "
                                 "It may be closed; check the link, or paste the text.")
     if response.status_code >= 400:
         raise PostingFetchError(f"The job site returned HTTP {response.status_code}. "
                                 "Paste the text or upload a screenshot.")
-    return parse_posting_html(response.text, str(response.url))
+    try:
+        return parse_posting_html(response.text, str(response.url))
+    except PostingFetchError as exc:
+        raise _maybe_browser(exc) from None  # a page built with JavaScript
+
+
+def _maybe_browser(exc: PostingFetchError) -> PostingFetchError:
+    """Mark an error that a real browser might get past (JavaScript page, bot protection)."""
+    exc.browser_may_help = True
+    return exc
 
 
 def parse_posting_html(html: str, url: str) -> dict:

@@ -91,8 +91,11 @@ If the chosen LLM is not reachable, the app falls back to the offline template s
 Workday, Greenhouse, Lever, Ashby and SmartRecruiters pages load the posting with JavaScript, so reading the page gives
 almost no text. For these links Irish reads the same posting from the site's public JSON feed (no login, no key), for
 example `https://{company}.wd3.myworkdayjobs.com/en-US/{site}/job/...`. Other links are read from the page (schema.org
-`JobPosting` data first, then the page text, then the page's description tag). If nothing can be read, paste the text
-or upload a screenshot (risk R2).
+`JobPosting` data first, then the page text, then the page's description tag). When the page is built with JavaScript
+(almost no text in the plain answer) or the site blocks plain requests (Workday's HTTP 429), Irish opens the link in an
+invisible browser with Playwright (flow step 2) and reads the page after it loaded; every request of that page is checked
+with the same private-address rule, and a sign-in page is never taken as the posting (`POSTING_BROWSER=false` turns this
+off). If nothing can be read, paste the text or upload a screenshot (risk R2).
 
 ### Honesty check for the tailored resume (C2)
 
