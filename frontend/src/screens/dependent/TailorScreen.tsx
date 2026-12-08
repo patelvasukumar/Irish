@@ -376,7 +376,20 @@ export default function TailorScreen() {
     }
   };
 
+  const tailoringLock = useRef(false);
+
   const tailor = async () => {
+    if (tailoringLock.current) return;
+    tailoringLock.current = true;
+
+    try {
+      await generateTailoredResume();
+    } finally {
+      tailoringLock.current = false;
+    }
+  };
+
+  const generateTailoredResume = async () => {
     if (!posting) return;
     const target = slot.current;
     const r = await run('tailor', () =>
