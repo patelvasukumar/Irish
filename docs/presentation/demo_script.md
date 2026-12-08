@@ -12,7 +12,8 @@ Follows section 5a of the final proposal. Every step below works on the web app 
    (WARN = a fallback is used: in-memory graph, or the offline template instead of the AI model).
    The day before: `python -m testing.e2e.run_browser_demo` clicks through every step below in a browser, twice
    (it uses its own empty data, so your demo data stays as it is).
-4. Settings tab → **Connected** card: C2 model, C3 `tesseract 5.4.0 (tools/tesseract)`, C4 `neo4j`.
+4. **Settings** (sidebar, or the gear icon on a phone) → *Connection successful*, then the *AI model configuration*
+   and *System components* cards: C2 model, C3 `tesseract 5.4.0 (tools/tesseract)`, C4 `neo4j`.
 5. Have ready: `data/resumes/sample_resume.txt`, `data/postings/sample_posting_screenshot.png`,
    the link `http://127.0.0.1:8000/demo-site/` and the test login below.
 
@@ -33,8 +34,8 @@ Follows section 5a of the final proposal. Every step below works on the web app 
 | 4 | Kavya Vasani | Go back to the Maple Software posting. Step 3 shows the match | Matching and missing skills, score, **Related skills you have (Graph RAG)**, "Graph: neo4j" | C1 + C4 |
 | 5 | Chaitanya Patel | Step 4 → **Write tailored resume** (provider *Default*). Fix any "Check before sending" line, **Save changes**, save as **PDF**; History tab | The tailored resume, the honesty check, the file in `history/Maple_Software/` | C2 |
 | 6 | Chaitanya Patel | Step 5 → **Mark as submitted** (or let step 7 do it). Tracker tab: the job is on top → **Test email** → choose the interview sample → Send. Filter by city *Ottawa*, open the job, write a note, open the email, set status **Successful** | Status changes to *Interview in progress* (toast says who sorted it: rules or AI), then the delete / ZIP / stop options | C7 (+ C2) |
-| 7 | Harpreet Singh | Profile tab: show the form. Logins tab → add *Maple Software*, `http://127.0.0.1:8000/demo-site/`, the test login, tick **permission to apply**. Tailor → step 5 → pick the **Maple Software** login chip → **Open job portal to apply**. Then Tracker → open the job → **Check job site** | A browser window opens the test site, **signs in by itself**, fills *My Information* and *Application Questions* section by section, asks "Is this correct?", and asks before **Submit**. The job moves to the Tracker. *Check job site* signs in again, opens **My applications** and reads "Interview scheduled" → status *Interview in progress* ("by the tracker agent (job site)") | C8 (+ C9, C7) |
-| 8 | Dhruv Malan | Show `configuration/settings.py` / `.env`: change `LLM_PROVIDER` (e.g. `ollama` → `groq` or `claude`), restart the backend, Settings tab shows the new model. Results and wrap-up | One place to change the AI model | — |
+| 7 | Harpreet Singh | **My Profile**: show the form. **Company Logins** → **Add company credential** → *Maple Software*, `http://127.0.0.1:8000/demo-site/`, the test login, turn on **Application permission** → **Save credential**. Tailor → step 5 → pick the **Maple Software** login chip → **Open job portal to apply**. Then Tracker → open the job → **Check job site** | A browser window opens the test site, **signs in by itself**, fills *My Information* and *Application Questions* section by section, asks "Is this correct?", and asks before **Submit**. The job moves to the Tracker. *Check job site* signs in again, opens **My applications** and reads "Interview scheduled" → status *Interview in progress* ("by the tracker agent (job site)") | C8 (+ C9, C7) |
+| 8 | Dhruv Malan | Show `configuration/settings.py` / `.env`: change `LLM_PROVIDER` (e.g. `ollama` → `groq` or `claude`), restart the backend, **Settings** shows the new model. Results and wrap-up | One place to change the AI model | — |
 
 ## If something fails on the day (risk R3)
 
