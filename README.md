@@ -391,7 +391,7 @@ python -m scripts.make_demo_screenshot                   # redraw data/postings/
 python -m pytest testing/unit_tests -q
 ```
 
-158 tests (latest run: [testing/text/test_results_2026-12-07.md](testing/text/test_results_2026-12-07.md)).
+223 tests (latest run: [testing/text/test_results_2026-12-08.md](testing/text/test_results_2026-12-08.md)).
 Tests use a temporary data folder and the offline `stub` LLM, so they never touch your real data or need a model.
 The apply agent tests run a real, invisible browser against a fake Workday-style site in
 `testing/unit_tests/fake_portal/` (skipped when no browser is installed).
