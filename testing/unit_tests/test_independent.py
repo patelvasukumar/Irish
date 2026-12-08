@@ -67,3 +67,38 @@ def test_filters_only_show_existing_values():
     assert filter_options(jobs)["cities"] == ["Ottawa", "Toronto"]
     assert [j["company"] for j in filter_jobs(jobs)] == ["B", "A"]  # newest first
     assert len(filter_jobs(jobs, city="ottawa")) == 1
+
+
+# ---- 8 Dec 2026: saving resumes with accents, Windows names and typographic marks ------------
+def test_safe_name_keeps_accented_letters_and_avoids_windows_names():
+    from configuration.local_save import safe_name
+
+    assert safe_name("Hydro-Québec") == "Hydro-Quebec"
+    assert safe_name("Société Générale Canada Inc.") == "Societe_Generale_Canada_Inc"
+    assert safe_name("CON") == "CON_file" and safe_name("nul.pdf") == "nul_file.pdf"
+    assert safe_name("../..", "unknown_company") == "unknown_company"
+    assert safe_name("東京", "unknown_company") == "unknown_company"
+
+
+def test_pdf_has_no_question_marks_for_dashes_quotes_and_bullets(tmp_path):
+    from pypdf import PdfReader
+
+    from configuration.local_save import _write_pdf
+
+    path = tmp_path / "r.pdf"
+    _write_pdf(path, "# Jean-François Côté\nOttawa – ON\n## Experience\n- Built “smart” tools — 2022–2024 …\n• Led a team\n")
+    text = PdfReader(str(path)).pages[0].extract_text()
+    assert "?" not in text
+    assert "Jean-François Côté" in text and "2022-2024" in text and '"smart"' in text
+    assert "- Led a team" in text  # "•" lines are bullets too
+
+
+def test_docx_treats_round_bullets_as_a_list(tmp_path):
+    import docx
+
+    from configuration.local_save import _write_docx
+
+    path = tmp_path / "r.docx"
+    _write_docx(path, "# Alex\n• one\n- two\nplain")
+    styles = [(p.style.name, p.text) for p in docx.Document(str(path)).paragraphs]
+    assert ("List Bullet", "one") in styles and ("List Bullet", "two") in styles
