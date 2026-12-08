@@ -201,7 +201,7 @@ const styles = StyleSheet.create({
   },
 
   small: {
-    minHeight: 36,
+    minHeight: 44,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
   },
