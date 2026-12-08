@@ -1,3 +1,6 @@
+/**
+ * Segmented control: a row of options where one option is selected at a time.
+ */
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';

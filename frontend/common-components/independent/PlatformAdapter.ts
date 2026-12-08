@@ -1,3 +1,6 @@
+/**
+ * Types for the platform adapter: a picked file, and the interface each platform implements for file picking, uploads and downloads.
+ */
 import type React from 'react';
 
 import type { ButtonProps } from './Button';

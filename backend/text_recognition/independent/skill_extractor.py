@@ -132,7 +132,7 @@ for _skill, _aliases in SKILL_ALIASES.items():
 
 _EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
 _PHONE_RE = re.compile(r"(?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}")
-_YEARS_RE = re.compile(r"(\d{1,2})\+?\s*(?:years?|yrs?)", re.IGNORECASE)
+_YEARS_RE = re.compile(r"\b(\d{1,2})\+?\s*(?:years?|yrs?)", re.IGNORECASE)
 
 CANADIAN_PROVINCES = {
     "ON": "Ontario", "QC": "Quebec", "BC": "British Columbia", "AB": "Alberta",

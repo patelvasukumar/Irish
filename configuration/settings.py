@@ -44,7 +44,7 @@ class Settings:
     app_name: str = "Irish"
     api_prefix: str = "/api"
     cors_origins: list[str] = field(
-        default_factory=lambda: _env("CORS_ORIGINS", "*").split(",")
+        default_factory=lambda: [o.strip() for o in _env("CORS_ORIGINS", "*").split(",") if o.strip()]
     )
 
     # ---- C2 Text generation (free LLMs first) ----------------------------

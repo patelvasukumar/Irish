@@ -39,7 +39,9 @@ def _write_txt(path: Path, text: str) -> None:
     lines = []
     for line in text.splitlines():
         stripped = line.strip()
-        if stripped.startswith("## "):
+        if stripped.startswith("### "):
+            lines.append(stripped[4:])
+        elif stripped.startswith("## "):
             lines += ["", stripped[3:].upper()]
         elif stripped.startswith("# "):
             lines.append(stripped[2:])
@@ -58,6 +60,8 @@ def _write_docx(path: Path, text: str) -> None:
             doc.add_heading(stripped[2:], level=0)
         elif stripped.startswith("## "):
             doc.add_heading(stripped[3:], level=1)
+        elif stripped.startswith("### "):
+            doc.add_heading(stripped[4:], level=2)
         elif stripped.startswith(("- ", "* ")):
             doc.add_paragraph(_inline(stripped[2:])[0], style="List Bullet")
         elif stripped:
@@ -81,6 +85,10 @@ def _write_pdf(path: Path, text: str) -> None:
         if stripped.startswith("# "):
             pdf.set_font("Helvetica", "B", 16)
             pdf.multi_cell(width, 9, safe[2:], new_x="LMARGIN", new_y="NEXT")
+        elif stripped.startswith("### "):
+            pdf.ln(1)
+            pdf.set_font("Helvetica", "B", 11)
+            pdf.multi_cell(width, 6, safe[4:], new_x="LMARGIN", new_y="NEXT")
         elif stripped.startswith("## "):
             pdf.ln(2)
             pdf.set_font("Helvetica", "B", 12)

@@ -1,3 +1,6 @@
+/**
+ * Feedback components: Banner messages, EmptyState, Loading indicator, StatusBadge, ScoreRing, SectionTitle, Label and Muted text.
+ */
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';

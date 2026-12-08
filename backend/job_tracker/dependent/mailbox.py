@@ -122,7 +122,10 @@ def _parse(raw: bytes, link_for) -> dict:
 
 
 def _imap_messages(days: int, limit: int) -> list[dict]:
-    since = (datetime.now() - timedelta(days=days)).strftime("%d-%b-%Y")
+    # IMAP SINCE needs English month names; strftime("%b") follows the system language.
+    since_date = datetime.now() - timedelta(days=days)
+    months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    since = f"{since_date.day:02d}-{months[since_date.month - 1]}-{since_date.year}"
     out = []
     with imaplib.IMAP4_SSL(settings.imap_host) as imap:
         imap.login(settings.imap_user, settings.imap_password)

@@ -1,3 +1,6 @@
+/**
+ * Card container with an optional title, subtitle, icon, action, step and done markers.
+ */
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View, ViewProps } from 'react-native';

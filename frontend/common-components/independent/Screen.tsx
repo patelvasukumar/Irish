@@ -1,3 +1,6 @@
+/**
+ * Screen layout with a title, actions and pull-to-refresh, plus a Row helper for horizontal layouts.
+ */
 import React from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 

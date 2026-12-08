@@ -14,7 +14,7 @@ import ipaddress
 import json
 import socket
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 
 import httpx
 from bs4 import BeautifulSoup
@@ -32,6 +32,7 @@ _HEADERS = {
 
 
 MIN_POSTING_WORDS = 10
+MAX_REDIRECTS = 5
 
 
 class PostingFetchError(Exception):
@@ -52,6 +53,27 @@ def _check_public_url(url: str) -> None:
         raise PostingFetchError(f"Could not resolve host: {parsed.hostname}") from exc
 
 
+def _is_job_posting(value) -> bool:
+    types = value if isinstance(value, list) else [value]
+    return "JobPosting" in types
+
+
+def _as_text(value) -> str:
+    if isinstance(value, str):
+        return value
+    if isinstance(value, list):
+        return " ".join(_as_text(v) for v in value)
+    return ""
+
+
+def _org_name(value) -> str:
+    if isinstance(value, list):
+        value = value[0] if value else None
+    if isinstance(value, dict):
+        return _as_text(value.get("name"))
+    return _as_text(value)
+
+
 def _from_json_ld(soup: BeautifulSoup) -> str | None:
     """Many job boards embed a schema.org JobPosting - use it when present."""
     for tag in soup.find_all("script", type="application/ld+json"):
@@ -61,13 +83,14 @@ def _from_json_ld(soup: BeautifulSoup) -> str | None:
             continue
         items = data if isinstance(data, list) else data.get("@graph", [data]) if isinstance(data, dict) else []
         for item in items:
-            if isinstance(item, dict) and item.get("@type") == "JobPosting":
-                desc = BeautifulSoup(item.get("description", ""), "html.parser").get_text("\n")
-                org = (item.get("hiringOrganization") or {}).get("name", "")
+            if isinstance(item, dict) and _is_job_posting(item.get("@type")):
+                desc = BeautifulSoup(_as_text(item.get("description")), "html.parser").get_text("\n")
+                org = _org_name(item.get("hiringOrganization"))
                 loc = item.get("jobLocation") or {}
                 if isinstance(loc, list):
                     loc = loc[0] if loc else {}
-                addr = (loc.get("address") or {}) if isinstance(loc, dict) else {}
+                addr = loc.get("address") if isinstance(loc, dict) else None
+                addr = addr if isinstance(addr, dict) else {}
                 place = ", ".join(
                     x for x in [addr.get("addressLocality"), addr.get("addressRegion")] if x
                 )
@@ -132,6 +155,22 @@ def demo_site_file(url: str) -> Path | None:
     return candidate
 
 
+def _get_page(client: httpx.Client, url: str) -> httpx.Response:
+    """
+    Open the posting page. Redirects are followed by hand so every hop is checked
+    against the private-address rule, not only the first URL (a redirect could
+    point at a local address). The first URL is checked before this is called.
+    """
+    current = url
+    for _ in range(MAX_REDIRECTS + 1):
+        response = client.get(current, follow_redirects=False)
+        if not response.is_redirect:
+            return response
+        current = urljoin(current, response.headers.get("location", ""))
+        _check_public_url(current)
+    raise PostingFetchError("The link redirects too many times.")
+
+
 def fetch_posting(url: str, timeout: float = 20.0, client: httpx.Client | None = None) -> dict:
     """Return {'url', 'text', 'source'} for a job posting link."""
     demo = demo_site_file(url)
@@ -145,7 +184,7 @@ def fetch_posting(url: str, timeout: float = 20.0, client: httpx.Client | None =
         if ats:
             return ats
         try:
-            response = client.get(url)
+            response = _get_page(client, url)
         except httpx.HTTPError as exc:
             raise PostingFetchError(f"Could not open the link: {exc}") from exc
     finally:

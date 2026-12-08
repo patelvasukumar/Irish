@@ -1,3 +1,6 @@
+/**
+ * Web platform implementation: a web text field and the web platform adapter.
+ */
 import React, { useState } from 'react';
 
 import type { PlatformAdapter } from '@common/independent/PlatformAdapter';

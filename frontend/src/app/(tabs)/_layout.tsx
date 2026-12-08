@@ -1,3 +1,6 @@
+/**
+ * Bottom tab navigation for the five main screens: Tailor, Tracker, Logins, Profile and History.
+ */
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Tabs } from 'expo-router';
 import React from 'react';

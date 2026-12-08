@@ -49,7 +49,7 @@ def filter_jobs(
             continue
         if status and job.get("status") != status:
             continue
-        if search and search.lower() not in f"{job.get('title', '')} {job.get('company', '')}".lower():
+        if search and search.lower() not in f"{job.get('title') or ''} {job.get('company') or ''}".lower():
             continue
         out.append(job)
     out.sort(key=lambda j: j.get("applied_at") or j.get("created_at") or "", reverse=True)

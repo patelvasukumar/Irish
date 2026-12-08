@@ -1,3 +1,6 @@
+/**
+ * Button component with primary, secondary, ghost and danger variants, an optional icon and a loading state.
+ */
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React from 'react';
 import { ActivityIndicator, Pressable, PressableProps, StyleSheet, Text, View } from 'react-native';

@@ -1,3 +1,6 @@
+/**
+ * Toast notifications: a provider that shows short messages, and the useToast hook that triggers them.
+ */
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { createContext, useCallback, useContext, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
