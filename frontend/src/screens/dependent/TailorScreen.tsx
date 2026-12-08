@@ -401,6 +401,7 @@ export default function TailorScreen() {
       setFileName(safeFileName(`${p.title ?? 'resume'}`) + '_tailored');
       toast('Job posting read', 'success');
     } catch (e) {
+      if (slot.current !== target) return;
       setPostingError((e as Error).message);
     } finally {
       setBusyPosting(false);
@@ -416,7 +417,20 @@ export default function TailorScreen() {
     }
   };
 
+  const tailoringLock = useRef(false);
+
   const tailor = async () => {
+    if (tailoringLock.current) return;
+    tailoringLock.current = true;
+
+    try {
+      await generateTailoredResume();
+    } finally {
+      tailoringLock.current = false;
+    }
+  };
+
+  const generateTailoredResume = async () => {
     if (!posting) return;
     const target = slot.current;
     const r = await run('tailor', () =>

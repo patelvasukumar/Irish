@@ -14,6 +14,7 @@ import {
   Dialog,
   EmptyState,
   font,
+  radius,
   Label,
   Loading,
   Muted,
@@ -100,8 +101,8 @@ export default function TrackerScreen() {
 
   return (
     <Screen
-      title="Job Application Tracker"
-      subtitle="Every job you applied to, newest first. Statuses update from your emails."
+      title="Job Tracker"
+      subtitle="Manage your applications and track your career progress."
       refreshing={loading && !!data}
       onRefresh={load}
       actions={
@@ -111,7 +112,34 @@ export default function TrackerScreen() {
         </>
       }
     >
-      <Card>
+      <View style={styles.hero}>
+        <Text style={styles.heroEyebrow}>YOUR CAREER WORKSPACE</Text>
+        <Text style={styles.heroTitle}>Stay on top of every opportunity.</Text>
+        <Text style={styles.heroSubtitle}>Track applications, monitor replies and follow up with confidence.</Text>
+      </View>
+
+      <View style={styles.overview}>
+        <Text style={styles.sectionHeading}>Application overview</Text>
+        <Muted>{count || followOnly ? 'Counts reflect the current filters.' : 'Counts reflect the applications returned by the tracker.'}</Muted>
+        <View style={styles.statsRow}>
+          {[
+            { label: 'Applications', value: shownJobs.length, icon: 'briefcase-outline' as const, fg: colors.info, bg: colors.infoSoft },
+            { label: 'Interviews', value: shownJobs.filter(j => j.status === 'Interview in progress').length, icon: 'chatbubbles-outline' as const, fg: colors.warning, bg: colors.warningSoft },
+            { label: 'Successful', value: shownJobs.filter(j => j.status === 'Successful').length, icon: 'trophy-outline' as const, fg: colors.primaryDark, bg: colors.primarySoft },
+            { label: 'Rejected', value: shownJobs.filter(j => j.status === 'Rejected').length, icon: 'close-circle-outline' as const, fg: colors.danger, bg: colors.dangerSoft },
+          ].map(stat => (
+            <View key={stat.label} style={styles.statCard}>
+              <View style={[styles.statIcon, { backgroundColor: stat.bg }]}>
+                <Ionicons name={stat.icon} size={23} color={stat.fg} />
+              </View>
+              <Text style={styles.statValue}>{!data || loading || error ? '—' : stat.value}</Text>
+              <Text style={styles.statLabel}>{stat.label}</Text>
+            </View>
+          ))}
+        </View>
+      </View>
+
+      <Card title="Tracker controls" subtitle="Manage email monitoring and application filters">
         <View style={styles.toolbar}>
           <View style={styles.switchRow}>
             <Switch
@@ -137,20 +165,29 @@ export default function TrackerScreen() {
           </Row>
         </View>
 
+        <TextField
+          placeholder="Search jobs or companies..."
+          value={filters.search}
+          onChangeText={(search) => set({ search })}
+          autoCorrect={false}
+        />
+        {data && (
+          <ChipRow>
+            <Chip label="All statuses" selected={!filters.status} onPress={() => set({ status: null })} />
+            {JOB_STATUSES.map(status => (
+              <Chip key={status} label={status} selected={filters.status === status} onPress={() => set({ status: toggle(filters.status, status) })} />
+            ))}
+          </ChipRow>
+        )}
+        {count > 0 && !showFilters && <Button title="Clear filters" variant="ghost" small onPress={() => setFilters(EMPTY_FILTERS)} />}
         {showFilters && data && (
           <View style={{ gap: spacing.md }}>
-            <TextField
-              placeholder="Search title or company"
-              value={filters.search}
-              onChangeText={(search) => set({ search })}
-              autoCorrect={false}
-            />
+
             <Segmented<TimeValue>
               value={filters.time}
               onChange={(time) => set({ time })}
               options={TIME_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
             />
-            <FilterChips label="Status" values={JOB_STATUSES} selected={filters.status} onSelect={(v) => set({ status: toggle(filters.status, v) })} />
             <FilterChips label="Company" values={data.filters.companies} selected={filters.company} onSelect={(v) => set({ company: toggle(filters.company, v) })} />
             <FilterChips label="City" values={data.filters.cities} selected={filters.city} onSelect={(v) => set({ city: toggle(filters.city, v) })} />
             <FilterChips label="Province" values={data.filters.provinces} selected={filters.province} onSelect={(v) => set({ province: toggle(filters.province, v) })} />
@@ -163,13 +200,13 @@ export default function TrackerScreen() {
         <Banner tone="warning" message="The tracker is stopped. New emails are not read until you turn it back on." />
       )}
       {error && data && <Banner tone="danger" message={error} />}
-      {followDue > 0 && (
+      {(followDue > 0 || followOnly) && (
         <View style={{ gap: spacing.sm }}>
-          <Banner
+          {followDue > 0 && <Banner
             tone="warning"
             title={followDue === 1 ? '1 application needs a follow-up' : `${followDue} applications need a follow-up`}
             message="No reply for a week or more. Open a job to write a short, polite follow-up email."
-          />
+          />}
           <Row>
             <Button
               title={followOnly ? 'Show all jobs' : 'Show only these'}
@@ -186,18 +223,22 @@ export default function TrackerScreen() {
         selected={filters.status}
         onSelect={(status) => set({ status: toggle(filters.status, status) })}
       />
+      <View style={styles.listHeading}>
+        <Text style={styles.sectionHeading}>Your applications</Text>
+        {data && !loading && !error && <Muted>{shownJobs.length} shown</Muted>}
+      </View>
       {loading && !data ? (
         <Loading label="Loading jobs…" />
       ) : error && !data ? (
         <EmptyState icon="cloud-offline-outline" title="Could not load the tracker" message={error ?? undefined}>
           <Button title="Try again" icon="refresh-outline" onPress={load} />
         </EmptyState>
-      ) : data && data.jobs.length === 0 ? (
+      ) : data && shownJobs.length === 0 ? (
         <EmptyState
           icon="briefcase-outline"
-          title={count ? 'No jobs match these filters' : 'No applications yet'}
+          title={followOnly ? 'No follow-ups in this view' : count ? 'No jobs match these filters' : 'No applications yet'}
           message={
-            count
+            followOnly ? 'Choose Show all jobs to return to your applications.' : count
               ? 'Try clearing a filter.'
               : 'Apply from the Tailor tab, add a job by hand, or send a test email.'
           }
@@ -377,13 +418,25 @@ function TestEmailDialog({ visible, onClose, onDone }: { visible: boolean; onClo
 }
 
 const styles = StyleSheet.create({
+  hero: { backgroundColor: colors.sidebar, borderRadius: radius.lg, padding: spacing.xl, gap: spacing.sm },
+  heroEyebrow: { color: '#6EE7B7', fontSize: font.tiny, fontWeight: '700', letterSpacing: 1.4 },
+  heroTitle: { color: '#FFFFFF', fontSize: font.title, fontWeight: '800' },
+  heroSubtitle: { color: '#B6CEC5', fontSize: font.body, lineHeight: 23 },
+  overview: { gap: spacing.sm },
+  sectionHeading: { color: colors.text, fontSize: font.h2, fontWeight: '800' },
+  statsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
+  statCard: { flexGrow: 1, flexBasis: 140, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.lg, gap: spacing.sm },
+  statIcon: { width: 44, height: 44, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+  statValue: { fontSize: font.title, fontWeight: '800', color: colors.text },
+  statLabel: { fontSize: font.small, color: colors.textMuted, fontWeight: '600' },
+  listHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: spacing.sm },
   toolbar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  jobCard: { paddingVertical: spacing.md },
+  jobCard: { paddingVertical: spacing.lg },
   jobRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   avatar: {
-    width: 42,
-    height: 42,
+    width: 52,
+    height: 52,
     borderRadius: 12,
     backgroundColor: colors.primaryTint,
     alignItems: 'center',

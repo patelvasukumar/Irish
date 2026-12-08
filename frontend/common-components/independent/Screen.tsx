@@ -2,7 +2,7 @@
  * Screen layout with a title, actions and pull-to-refresh, plus a Row helper for horizontal layouts.
  */
 import React from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useWindowDimensions, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { colors, contentMaxWidth, font, spacing } from './theme';
 
@@ -20,11 +20,12 @@ export interface ScreenProps {
 
 /** Scrollable page with a centred, max-width column (looks right on phone and desktop). */
 export function Screen({ title, subtitle, actions, children, refreshing, onRefresh, scrollRef }: ScreenProps) {
+  const { width } = useWindowDimensions();
   return (
     <ScrollView
       ref={scrollRef}
       style={styles.scroll}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[styles.content, { paddingHorizontal: width < 600 ? spacing.md : spacing.xl }]}
       keyboardShouldPersistTaps="handled"
       refreshControl={
         onRefresh ? (
@@ -61,7 +62,7 @@ const styles = StyleSheet.create({
   column: { width: '100%', maxWidth: contentMaxWidth, alignSelf: 'center', gap: spacing.lg },
   titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.md },
   title: { fontSize: font.title, fontWeight: '800', color: colors.text },
-  subtitle: { fontSize: font.small, color: colors.textMuted, marginTop: 2 },
+  subtitle: { fontSize: font.body, color: colors.textMuted, marginTop: 2 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start' },
 });
