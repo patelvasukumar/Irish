@@ -235,7 +235,7 @@ function ProfileForm({
               Build your career identity with Irish.
             </Text>
 
-            {(p.city || p.province) && (
+            {Boolean(p.city || p.province) && (
               <View style={styles.location}>
                 <Ionicons
                   name="location-outline"
