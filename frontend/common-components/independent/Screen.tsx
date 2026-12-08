@@ -15,6 +15,7 @@ export interface ScreenProps {
 
 /** Scrollable page with a centred, max-width column (looks right on phone and desktop). */
 export function Screen({ title, subtitle, actions, children, refreshing, onRefresh }: ScreenProps) {
+  const { width } = useWindowDimensions();
   return (
     <ScrollView
       style={styles.scroll}
