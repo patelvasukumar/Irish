@@ -4,11 +4,21 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 
 from backend.job_tracker.independent.email_classifier import JobStatus
-from backend.text_recognition.independent.skill_extractor import normalize_province
+from backend.text_recognition.independent.skill_extractor import strip_accents, normalize_city, normalize_province
+
+
+def _key(value: str | None) -> str:
+    """'Montréal ' and 'montreal' compare equal (case, spaces and accents ignored)."""
+    return " ".join(strip_accents(value or "").lower().split())
 
 
 def _same(a: str | None, b: str | None) -> bool:
-    return (a or "").strip().lower() == (b or "").strip().lower()
+    return _key(a) == _key(b)
+
+
+def _city(value: str | None) -> str:
+    """'Montréal' and 'Montreal' are one city (jobs saved before the fix may hold either)."""
+    return normalize_city(value) or ""
 
 
 def _province(value: str | None) -> str:
@@ -43,13 +53,13 @@ def filter_jobs(
             continue
         if company and not _same(job.get("company"), company):
             continue
-        if city and not _same(job.get("city"), city):
+        if city and not _same(_city(job.get("city")), _city(city)):
             continue
         if province and not _same(_province(job.get("province")), _province(province)):
             continue
         if status and job.get("status") != status:
             continue
-        if search and search.lower() not in f"{job.get('title') or ''} {job.get('company') or ''}".lower():
+        if search and _key(search) not in _key(f"{job.get('title') or ''} {job.get('company') or ''}"):
             continue
         out.append(job)
     out.sort(key=lambda j: j.get("applied_at") or j.get("created_at") or "", reverse=True)
@@ -65,12 +75,12 @@ def filter_options(jobs: list[dict]) -> dict:
         for j in jobs:
             value = clean(j.get(key) or "")
             if value:
-                seen.setdefault(value.lower(), value)
+                seen.setdefault(_key(value), value)
         return sorted(seen.values(), key=str.lower)
 
     return {
         "companies": distinct("company"),
-        "cities": distinct("city"),
+        "cities": distinct("city", _city),
         "provinces": distinct("province", _province),
         "statuses": distinct("status"),
     }

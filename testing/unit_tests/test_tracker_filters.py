@@ -72,3 +72,42 @@ def test_status_counts_cover_all_jobs():
     filtered = client.get("/api/tracker/jobs", params={"status": "Applied"}).json()
     assert filtered["status_counts"] == all_counts and all_counts["Rejected"] >= 1
     assert all(j["status"] == "Applied" for j in filtered["jobs"])
+
+
+# ---- 8 Dec 2026: provinces written short, accented cities, blank names ---------------------
+def test_short_province_names_are_one_province():
+    from backend.text_recognition.independent.skill_extractor import normalize_province
+
+    for v in ("ON", "Ont.", "ont", "Ontario"):
+        assert normalize_province(v) == "Ontario"
+    for v in ("QC", "Qué.", "Québec", "PQ"):
+        assert normalize_province(v) == "Quebec"
+    assert normalize_province("B.C.") == "British Columbia" and normalize_province("P.E.I.") == "Prince Edward Island"
+    assert normalize_province("Colombie-Britannique") == "British Columbia"
+    assert normalize_province("Texas") == "Texas"
+
+
+def test_accented_and_plain_city_names_filter_together():
+    jobs = [{"title": "A", "city": "Montréal", "applied_at": "2026-12-01T00:00:00+00:00"},
+            {"title": "B", "city": "Montreal", "applied_at": "2026-12-02T00:00:00+00:00"},
+            {"title": "Développeur", "city": "Ottawa", "applied_at": "2026-12-03T00:00:00+00:00"}]
+    assert [j["title"] for j in filter_jobs(jobs, city="Montreal")] == ["B", "A"]
+    assert [j["title"] for j in filter_jobs(jobs, city="montréal")] == ["B", "A"]
+    assert filter_options(jobs)["cities"] == ["Montreal", "Ottawa"]
+    assert [j["title"] for j in filter_jobs(jobs, search="developpeur")] == ["Développeur"]
+
+
+def test_posting_city_comes_from_the_location_line_and_ignores_accents():
+    from backend.text_recognition.independent.skill_extractor import extract_location
+
+    assert extract_location("Location: Kanata, ON\nWe also have offices in Toronto.")["city"] == "Kanata"
+    assert extract_location("Développeur — Montréal, QC") == {"city": "Montreal", "province": "Quebec"}
+    assert extract_location("Hybrid in Orléans, Ontario")["city"] == "Orleans"
+    assert extract_location("Ottawa-based team")["city"] == "Ottawa"
+
+
+def test_blank_title_and_company_are_cleaned():
+    job = client.post("/api/tracker/jobs", json={"title": "   ", "company": "  ", "city": " Ottawa "}).json()
+    assert job["title"] == "Untitled role" and job["company"] is None and job["city"] == "Ottawa"
+    job = client.patch(f"/api/tracker/jobs/{job['id']}", json={"title": "  ", "province": "Ont."}).json()
+    assert job["title"] == "Untitled role" and job["province"] == "Ontario"

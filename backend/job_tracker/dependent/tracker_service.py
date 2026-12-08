@@ -37,12 +37,19 @@ def set_enabled(enabled: bool) -> dict:
 
 
 # ---- jobs ----------------------------------------------------------------
+def _clean(value) -> str | None:
+    """Spaces around a typed value removed; an empty value is None."""
+    if not isinstance(value, str):
+        return value
+    return " ".join(value.split()) or None
+
+
 def add_job(data: dict) -> dict:
     row = {
-        "title": data.get("title") or "Untitled role",
+        "title": _clean(data.get("title")) or "Untitled role",
         # No placeholder text: the tracker shows nothing for an unknown company.
-        "company": data.get("company") or None,
-        "city": data.get("city"),
+        "company": _clean(data.get("company")),
+        "city": _clean(data.get("city")),
         # Full name ("Ontario", not "ON"), the same as the profile form, so the
         # province filter does not show the same province twice.
         "province": normalize_province(data.get("province")),
@@ -105,6 +112,11 @@ def update_job(job_id: str, changes: dict, by: str = "user") -> dict | None:
     if not job:
         return None
     changes = {k: v for k, v in changes.items() if v is not None}
+    for key in ("title", "company", "city", "province", "url"):
+        if key in changes:
+            changes[key] = _clean(changes[key])
+    if "title" in changes and not changes["title"]:
+        changes["title"] = "Untitled role"
     if "province" in changes:
         changes["province"] = normalize_province(changes["province"])
     if "status" in changes and changes["status"] != job.get("status"):

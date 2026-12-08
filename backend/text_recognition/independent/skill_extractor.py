@@ -9,6 +9,7 @@ the function signatures.
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections import Counter
 
 # canonical skill -> list of aliases (lower case)
@@ -146,6 +147,13 @@ CANADIAN_CITIES = [
     "Saskatoon", "Regina", "Mississauga", "Brampton", "Markham", "Gatineau", "Kanata",
     "Burnaby", "Surrey", "Oakville", "Windsor", "Kingston", "Guelph", "Barrie",
     "St. John's", "Fredericton", "Moncton", "Charlottetown", "Whitehorse", "Yellowknife",
+    # Ottawa area (where most of our team applies) and other common places
+    "Nepean", "Orleans", "Barrhaven", "Stittsville", "Vaughan", "Richmond Hill", "Burlington",
+    "Oshawa", "Whitby", "Pickering", "Ajax", "St. Catharines", "Niagara Falls", "Peterborough",
+    "Belleville", "Cornwall", "Sudbury", "Thunder Bay", "North Bay", "Sault Ste. Marie",
+    "Laval", "Longueuil", "Sherbrooke", "Trois-Rivieres", "Levis", "Saguenay",
+    "Kelowna", "Kamloops", "Nanaimo", "Coquitlam", "Abbotsford", "Prince George",
+    "Lethbridge", "Red Deer", "Saint John", "Dartmouth", "Brandon",
 ]
 _CITY_TO_PROVINCE = {
     "Ottawa": "Ontario", "Toronto": "Ontario", "Hamilton": "Ontario", "Kitchener": "Ontario",
@@ -160,19 +168,65 @@ _CITY_TO_PROVINCE = {
     "Fredericton": "New Brunswick", "Moncton": "New Brunswick",
     "Charlottetown": "Prince Edward Island", "Whitehorse": "Yukon",
     "Yellowknife": "Northwest Territories",
+    "Nepean": "Ontario", "Orleans": "Ontario", "Barrhaven": "Ontario", "Stittsville": "Ontario",
+    "Vaughan": "Ontario", "Richmond Hill": "Ontario", "Burlington": "Ontario", "Oshawa": "Ontario",
+    "Whitby": "Ontario", "Pickering": "Ontario", "Ajax": "Ontario", "St. Catharines": "Ontario",
+    "Niagara Falls": "Ontario", "Peterborough": "Ontario", "Belleville": "Ontario", "Cornwall": "Ontario",
+    "Sudbury": "Ontario", "Thunder Bay": "Ontario", "North Bay": "Ontario", "Sault Ste. Marie": "Ontario",
+    "Laval": "Quebec", "Longueuil": "Quebec", "Sherbrooke": "Quebec", "Trois-Rivieres": "Quebec",
+    "Levis": "Quebec", "Saguenay": "Quebec",
+    "Kelowna": "British Columbia", "Kamloops": "British Columbia", "Nanaimo": "British Columbia",
+    "Coquitlam": "British Columbia", "Abbotsford": "British Columbia", "Prince George": "British Columbia",
+    "Lethbridge": "Alberta", "Red Deer": "Alberta", "Saint John": "New Brunswick",
+    "Dartmouth": "Nova Scotia", "Brandon": "Manitoba",
+}
+
+# Short forms people write for a province ("Ont.", "B.C.", "Qué."), after dots and spaces are removed.
+_PROVINCE_SHORT = {
+    "ONT": "ON", "QUE": "QC", "PQ": "QC", "ALTA": "AB", "ALB": "AB", "SASK": "SK", "MAN": "MB",
+    "NFLD": "NL", "NF": "NL", "LAB": "NL", "PEI": "PE", "IPE": "PE", "NWT": "NT", "TNO": "NT",
+    "YUK": "YT", "YK": "YT", "NVT": "NU", "NUN": "NU", "CB": "BC", "NE": "NS",
+}
+# French names (the accents are removed before comparing)
+_PROVINCE_FRENCH = {
+    "colombie-britannique": "BC", "nouvelle-ecosse": "NS", "nouveau-brunswick": "NB",
+    "terre-neuve-et-labrador": "NL", "ile-du-prince-edouard": "PE",
+    "territoires du nord-ouest": "NT", "territoires du nord ouest": "NT",
 }
 
 
+def strip_accents(text: str) -> str:
+    """'Montréal' -> 'Montreal' (accents removed, so both spellings match)."""
+    return unicodedata.normalize("NFKD", text or "").encode("ascii", "ignore").decode("ascii")
+
+
+def normalize_city(value: str | None) -> str | None:
+    """A known Canadian city in one spelling ('Montréal', 'montreal' -> 'Montreal'); others as typed."""
+    if not value or not value.strip():
+        return None
+    v = " ".join(value.split())
+    key = strip_accents(v).lower()
+    for name in CANADIAN_CITIES:
+        if name.lower() == key:
+            return name
+    return v
+
+
 def normalize_province(value: str | None) -> str | None:
-    """Store provinces as full names: "ON" -> "Ontario" (filters then match)."""
+    """Store provinces as full names: "ON", "Ont.", "Québec" -> "Ontario" / "Quebec" (filters then match)."""
     if not value or not value.strip():
         return None
     v = value.strip()
-    if v.upper() in CANADIAN_PROVINCES:
-        return CANADIAN_PROVINCES[v.upper()]
+    plain = " ".join(strip_accents(v).split())
+    code = re.sub(r"[.\s]", "", plain).upper()
+    code = _PROVINCE_SHORT.get(code, code)
+    if code in CANADIAN_PROVINCES:
+        return CANADIAN_PROVINCES[code]
     for full in CANADIAN_PROVINCES.values():
-        if full.lower() == v.lower():
+        if full.lower() == plain.lower():
             return full
+    if plain.lower() in _PROVINCE_FRENCH:
+        return CANADIAN_PROVINCES[_PROVINCE_FRENCH[plain.lower()]]
     return v
 
 
@@ -239,19 +293,36 @@ def extract_years_experience(text: str) -> int | None:
     return max(years) if years else None
 
 
-def extract_location(text: str) -> dict[str, str | None]:
-    """Find the first Canadian city / province mentioned."""
-    city = None
+def _city_matches(text: str) -> list[tuple[int, str]]:
+    """(position, city) for every known Canadian city in the text, accents ignored ('Montréal')."""
+    found = []
     for name in CANADIAN_CITIES:
-        if re.search(r"\b" + re.escape(name) + r"\b", text or ""):
-            city = name
-            break
+        m = re.search(r"(?<!\w)" + re.escape(name) + r"(?!\w)", text)
+        if m:
+            found.append((m.start(), name))
+    return sorted(found)
+
+
+def extract_location(text: str) -> dict[str, str | None]:
+    """
+    The Canadian city / province of a posting: the city on a 'Location:' line first,
+    else the city named first in the text (not the first one in our list).
+    """
+    plain = strip_accents(text or "")
+    city = None
+    for line in plain.splitlines():
+        if re.match(r"(?i)\s*(job\s*)?(location|lieu|work location|based in)\b", line):
+            hits = _city_matches(line)
+            if hits:
+                city = hits[0][1]
+                break
+    if city is None:
+        hits = _city_matches(plain)
+        city = hits[0][1] if hits else None
     province = _CITY_TO_PROVINCE.get(city or "")
     if not province:
         for code, full in CANADIAN_PROVINCES.items():
-            if re.search(r"\b" + re.escape(full) + r"\b", text or "") or re.search(
-                r",\s*" + code + r"\b", text or ""
-            ):
+            if re.search(r"\b" + re.escape(full) + r"\b", plain) or re.search(r",\s*" + code + r"\b", plain):
                 province = full
                 break
     return {"city": city, "province": province}
