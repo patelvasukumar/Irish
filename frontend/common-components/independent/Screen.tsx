@@ -1,5 +1,5 @@
 import React from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useWindowDimensions, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { colors, contentMaxWidth, font, spacing } from './theme';
 
@@ -18,7 +18,7 @@ export function Screen({ title, subtitle, actions, children, refreshing, onRefre
   return (
     <ScrollView
       style={styles.scroll}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[styles.content, { paddingHorizontal: width < 600 ? spacing.md : spacing.xl }]}
       keyboardShouldPersistTaps="handled"
       refreshControl={
         onRefresh ? (
