@@ -1,6 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import React from 'react';
-import { Pressable, StyleSheet, Text, View, ViewProps } from 'react-native';
+import React, { useState } from 'react';
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  ViewProps,
+} from 'react-native';
 
 import { colors, font, radius, shadow, spacing } from './theme';
 
@@ -8,33 +14,61 @@ export interface CardProps extends ViewProps {
   title?: string;
   subtitle?: string;
   icon?: keyof typeof Ionicons.glyphMap;
-  /** Element shown at the right of the title row (e.g. a button). */
   action?: React.ReactNode;
   onPress?: () => void;
-  /** Step number shown in a circle (used by the Tailor wizard). */
   step?: number;
   done?: boolean;
 }
 
-export function Card({ title, subtitle, icon, action, onPress, step, done, style, children, ...rest }: CardProps) {
+export function Card({
+  title,
+  subtitle,
+  icon,
+  action,
+  onPress,
+  step,
+  done,
+  style,
+  children,
+  ...rest
+}: CardProps) {
+  const [hovered, setHovered] = useState(false);
+
   const header =
-    title || action ? (
+    title || action || subtitle ? (
       <View style={styles.header}>
         {step !== undefined ? (
           <View style={[styles.step, done && styles.stepDone]}>
             {done ? (
-              <Ionicons name="checkmark" size={16} color={colors.textOnPrimary} />
+              <Ionicons
+                name="checkmark"
+                size={20}
+                color={colors.textOnPrimary}
+              />
             ) : (
               <Text style={styles.stepText}>{step}</Text>
             )}
           </View>
         ) : icon ? (
-          <Ionicons name={icon} size={20} color={colors.primary} />
+          <View style={styles.iconBox}>
+            <Ionicons
+              name={icon}
+              size={23}
+              color={colors.primaryDark}
+            />
+          </View>
         ) : null}
+
         <View style={styles.titleBox}>
-          {title ? <Text style={styles.title}>{title}</Text> : null}
-          {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+          {title ? (
+            <Text style={styles.title}>{title}</Text>
+          ) : null}
+
+          {subtitle ? (
+            <Text style={styles.subtitle}>{subtitle}</Text>
+          ) : null}
         </View>
+
         {action}
       </View>
     ) : null;
@@ -51,13 +85,21 @@ export function Card({ title, subtitle, icon, action, onPress, step, done, style
       <Pressable
         accessibilityRole="button"
         onPress={onPress}
-        style={({ pressed }) => [styles.card, pressed && styles.pressed, style as object]}
+        onHoverIn={() => setHovered(true)}
+        onHoverOut={() => setHovered(false)}
+        style={({ pressed }) => [
+          styles.card,
+          hovered && styles.hovered,
+          pressed && styles.pressed,
+          style as object,
+        ]}
         {...rest}
       >
         {body}
       </Pressable>
     );
   }
+
   return (
     <View style={[styles.card, style]} {...rest}>
       {body}
@@ -71,24 +113,75 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: spacing.lg,
-    gap: spacing.md,
+    padding: spacing.xl,
+    gap: spacing.lg,
     ...shadow,
   },
-  pressed: { backgroundColor: colors.primaryTint },
-  header: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  titleBox: { flex: 1, gap: 2 },
-  title: { fontSize: font.h3, fontWeight: '700', color: colors.text },
-  subtitle: { fontSize: font.small, color: colors.textMuted },
-  step: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    borderWidth: 2,
+
+  hovered: {
     borderColor: colors.primary,
+    shadowOpacity: 0.12,
+    shadowRadius: 20,
+  },
+
+  pressed: {
+    backgroundColor: colors.primaryTint,
+  },
+
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    flexWrap: 'wrap',
+  },
+
+  titleBox: {
+    flex: 1,
+    minWidth: 120,
+    gap: 5,
+  },
+
+  title: {
+    fontSize: font.h2,
+    fontWeight: '700',
+    color: colors.text,
+    letterSpacing: -0.4,
+  },
+
+  subtitle: {
+    fontSize: font.small,
+    color: colors.textMuted,
+    lineHeight: 20,
+  },
+
+  iconBox: {
+    width: 46,
+    height: 46,
+    borderRadius: radius.md,
+    backgroundColor: colors.primaryTint,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stepDone: { backgroundColor: colors.primary },
-  stepText: { color: colors.primary, fontWeight: '700' },
+
+  step: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.md,
+    backgroundColor: colors.primaryTint,
+    borderWidth: 1,
+    borderColor: colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  stepDone: {
+    backgroundColor: colors.primaryDark,
+    borderColor: colors.primaryDark,
+  },
+
+  stepText: {
+    color: colors.primaryDark,
+    fontSize: 17,
+    fontWeight: '700',
+  },
 });
