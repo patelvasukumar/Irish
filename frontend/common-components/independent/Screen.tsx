@@ -55,7 +55,7 @@ const styles = StyleSheet.create({
   column: { width: '100%', maxWidth: contentMaxWidth, alignSelf: 'center', gap: spacing.lg },
   titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.md },
   title: { fontSize: font.title, fontWeight: '800', color: colors.text },
-  subtitle: { fontSize: font.small, color: colors.textMuted, marginTop: 2 },
+  subtitle: { fontSize: font.body, color: colors.textMuted, marginTop: 2 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start' },
 });
