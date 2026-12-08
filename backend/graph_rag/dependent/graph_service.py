@@ -92,7 +92,7 @@ class Neo4jSkillGraph(SkillGraph):
         rows = self._run(
             "MATCH (t:JobTitle)-[:REQUIRES]->(s:Skill) "
             "WHERE toLower($title) CONTAINS toLower(t.name) "
-            "RETURN t.name AS title, collect(s.name) AS skills ORDER BY size(t.name) DESC LIMIT 1",
+            "RETURN t.name AS title, collect(s.name) AS skills ORDER BY size(title) DESC LIMIT 1",
             title=title or "",
         )
         if rows:
