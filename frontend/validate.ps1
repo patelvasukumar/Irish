@@ -17,8 +17,16 @@ try {
         throw "Lint validation failed."
     }
 
+    Write-Host "Running production web build..."
+    npm run build:web
+
+    if ($LASTEXITCODE -ne 0) {
+        throw "Production web build failed."
+    }
+
     Write-Host "Frontend validation passed." -ForegroundColor Green
 }
 finally {
     Pop-Location
 }
+
