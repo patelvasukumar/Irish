@@ -31,6 +31,11 @@ _HEADERS = {
 }
 
 
+# Some job sites (Workday's bot protection) answer 429 to a browser-like User-Agent sent
+# from a program, but 200 to a plain one (bug report 2026-12-01): one retry uses this.
+_PLAIN_HEADERS = {"User-Agent": "Irish-job-posting-reader/1.0", "Accept-Language": "en-CA,en;q=0.9"}
+_BLOCKED = (403, 429, 503)
+
 MIN_POSTING_WORDS = 10
 MAX_REDIRECTS = 5
 
@@ -108,6 +113,8 @@ def _from_ats(client: httpx.Client, url: str) -> dict | None:
         return None
     try:
         response = client.get(req.api_url, headers={"Accept": "application/json"})
+        if response.status_code in _BLOCKED:
+            response = client.get(req.api_url, headers={**_PLAIN_HEADERS, "Accept": "application/json"})
         if response.status_code >= 400:
             return None
         board = None
@@ -164,6 +171,8 @@ def _get_page(client: httpx.Client, url: str) -> httpx.Response:
     current = url
     for _ in range(MAX_REDIRECTS + 1):
         response = client.get(current, follow_redirects=False)
+        if response.status_code in _BLOCKED:
+            response = client.get(current, follow_redirects=False, headers=_PLAIN_HEADERS)
         if not response.is_redirect:
             return response
         current = urljoin(current, response.headers.get("location", ""))
@@ -190,12 +199,18 @@ def fetch_posting(url: str, timeout: float = 20.0, client: httpx.Client | None =
     finally:
         if own_client:
             client.close()
-    if response.status_code in (401, 403):
+    if response.status_code in (401, 403, 429, 503):
+        # Risk R2: bot protection, too many requests or a login page.
         raise PostingFetchError(
-            "The job site blocked the request or needs a login. Paste the text or upload a screenshot."
+            f"The job site blocked the request or needs a login (HTTP {response.status_code}). "
+            "Paste the text or upload a screenshot."
         )
+    if response.status_code == 404:
+        raise PostingFetchError("The job site says this posting does not exist (HTTP 404). "
+                                "It may be closed; check the link, or paste the text.")
     if response.status_code >= 400:
-        raise PostingFetchError(f"The job site returned HTTP {response.status_code}.")
+        raise PostingFetchError(f"The job site returned HTTP {response.status_code}. "
+                                "Paste the text or upload a screenshot.")
     return parse_posting_html(response.text, str(response.url))
 
 

@@ -120,3 +120,33 @@ def test_empty_page_still_gives_a_clear_error(no_dns):
     link = "https://careers.example.ca/job/10"
     with pytest.raises(posting_reader.PostingFetchError, match="Paste the text"):
         posting_reader.fetch_posting(link, client=_client({link: "<html><body><div id=app></div></body></html>"}))
+
+
+# ---- bug report 2026-12-01 (Workday HTTP 429) -------------------------------------------------
+def _blocking_client(block_browser_ua: bool, routes: dict):
+    def handler(request: httpx.Request):
+        if block_browser_ua and "Mozilla" in request.headers.get("user-agent", ""):
+            return httpx.Response(429)
+        body = routes.get(str(request.url))
+        if body is None:
+            return httpx.Response(429 if not block_browser_ua else 404)
+        if isinstance(body, str):
+            return httpx.Response(200, text=body, headers={"content-type": "text/html"})
+        return httpx.Response(200, json=body)
+    return httpx.Client(transport=httpx.MockTransport(handler), follow_redirects=True,
+                        headers=posting_reader._HEADERS)
+
+
+def test_workday_feed_is_read_when_the_browser_user_agent_gets_429(no_dns):
+    link = "https://mitel.wd3.myworkdayjobs.com/mitelcareers/job/Ottawa/Junior-Full-Stack-Web-Developer_R013211?source=LinkedIn"
+    feed = "https://mitel.wd3.myworkdayjobs.com/wday/cxs/mitel/mitelcareers/job/Ottawa/Junior-Full-Stack-Web-Developer_R013211"
+    client = _blocking_client(True, {feed: {"jobPostingInfo": {"title": "Junior Full Stack Web Developer",
+                                                               "location": "Ottawa, ON", "jobDescription": DESC}}})
+    out = posting_reader.fetch_posting(link, client=client)
+    assert out["source"] == "workday" and "Junior Full Stack Web Developer" in out["text"]
+
+
+def test_blocked_site_says_to_paste_the_text(no_dns):
+    link = "https://careers.example.ca/job/429"
+    with pytest.raises(posting_reader.PostingFetchError, match="blocked.*Paste the text"):
+        posting_reader.fetch_posting(link, client=_blocking_client(False, {}))

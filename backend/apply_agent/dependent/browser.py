@@ -15,6 +15,7 @@ import asyncio
 import importlib.util
 import logging
 import re
+import sys
 from pathlib import Path
 
 from backend.apply_agent.independent.field_rules import checkbox_value, pick_option
@@ -81,19 +82,26 @@ class BrowserDriver:
 
         self._pw = await async_playwright().start()
         channels = {"auto": ["chrome", "msedge", None], "chromium": [None]}.get(self.channel, [self.channel])
+        # Playwright starts Chrome with --no-sandbox unless asked not to, and Chrome then shows a
+        # yellow "unsupported command-line flag" bar in the window the user watches. Windows and
+        # macOS run Chrome's normal sandbox fine; Linux (often root in a container) cannot.
+        sandbox_options = [True, False] if sys.platform in ("win32", "darwin") else [False]
         errors = []
         for ch in channels:
-            kwargs = {"headless": self.headless}
-            if not self.headless:
-                kwargs.update(no_viewport=True, args=["--start-maximized"])
-            if ch:
-                kwargs["channel"] = ch
-            try:
-                self._ctx = await self._pw.chromium.launch_persistent_context(str(self.profile_dir), **kwargs)
-                self.browser_name = {"chrome": "Google Chrome", "msedge": "Microsoft Edge"}.get(ch or "", "Chromium")
+            for sandbox in sandbox_options:
+                kwargs = {"headless": self.headless, "chromium_sandbox": sandbox}
+                if not self.headless:
+                    kwargs.update(no_viewport=True, args=["--start-maximized"])
+                if ch:
+                    kwargs["channel"] = ch
+                try:
+                    self._ctx = await self._pw.chromium.launch_persistent_context(str(self.profile_dir), **kwargs)
+                    self.browser_name = {"chrome": "Google Chrome", "msedge": "Microsoft Edge"}.get(ch or "", "Chromium")
+                    break
+                except Exception as exc:  # noqa: BLE001 - try without the sandbox, then the next browser
+                    errors.append(f"{ch or 'chromium'}: {_first_line(exc)}")
+            if self._ctx is not None:
                 break
-            except Exception as exc:  # noqa: BLE001 - try the next browser
-                errors.append(f"{ch or 'chromium'}: {_first_line(exc)}")
         if self._ctx is None:
             await self._pw.stop()
             self._pw = None
